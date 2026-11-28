@@ -17,7 +17,7 @@
 :root{color-scheme:light;
 --snow:#F6F9FB;--ice:#E3EEF3;--paper:#FBFDFE;--ink:#1B2A29;--muted:#53686A;--line:#D2E0E6;
 --spruce:#1F4D3F;--spruce-soft:#DCEBE4;--on-spruce:#F5FAF7;--berry:#A02F45;--berry-soft:#F6E2E6;
---viz-amel:#3A7FB0;--viz-ros:#C47A1C;--scrim:rgba(27,42,41,.5);--flake:#8DB9D2;--spruce-deep:#17392F;
+--viz-amel:#3A7FB0;--viz-ros:#B8680F;--scrim:rgba(27,42,41,.5);--flake:#8DB9D2;--spruce-deep:#17392F;
 --font-head:"Young Serif",Georgia,"Times New Roman",serif;
 --font-body:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
 --ease:cubic-bezier(.2,.7,.2,1);--t-hover:120ms;--t-base:220ms;
@@ -486,7 +486,7 @@ function parseNum(v) {
 
   function applyData(d) {
     server.bills = d.bills; server.reminders = d.reminders; state.ver = d.ver || 0; state.offline = false;
-    $('ver').textContent = 'Page build 6, sheet script ' + (demo ? 'demo' : state.ver ? 'v' + state.ver : 'older than v3');
+    $('ver').textContent = 'Page build 7, sheet script ' + (demo ? 'demo' : state.ver ? 'v' + state.ver : 'older than v3');
     overlay();
     if (!demo) { try { store.set(CACHE, JSON.stringify(d)); } catch (e) {} }
     var warn = '';
