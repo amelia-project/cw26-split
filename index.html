@@ -55,6 +55,8 @@ button{cursor:pointer}
 .btn:active,.chip:active,.tab:active,.pill:active span{transform:translateY(1px)}
 .banner{margin:0 0 var(--s3);padding:var(--s2) var(--s3);border-radius:var(--r-sm);background:var(--berry-soft);color:var(--berry);font-weight:500}
 .banner[hidden]{display:none}
+.banner.soft{background:var(--spruce-soft);color:var(--spruce)}
+.banner .link{min-height:32px;padding:0 var(--s2)}
 
 /* summary: the one ice panel */
 .summary{background:var(--ice);border-radius:var(--r-md);padding:var(--s4);display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:var(--s4);align-items:start;position:relative}
@@ -228,6 +230,7 @@ input:hover,textarea:hover{border-color:var(--muted)}
     </div>
   </header>
   <div class="banner" id="banner" role="status" hidden></div>
+  <div class="banner soft" id="qbar" role="status" hidden></div>
   <section class="summary" id="summary" aria-live="polite"></section>
 
   <div class="tabs" role="tablist" aria-label="Sections">
@@ -360,6 +363,15 @@ function grandBalance(bills) {
   return n === 0 ? null : n > 0 ? { from: 'Ka Ros', to: 'Amel', amount: n } : { from: 'Amel', to: 'Ka Ros', amount: -n };
 }
 
+// Same money rules as the server, so the page can show a new bill at once while it is still being saved.
+function computeBill(rec) {
+  const amount = parseNum(rec.amount), rate = rec.currency === 'IDR' ? 1 : parseNum(rec.rate), total = Math.round(amount * rate);
+  const has = !(rec.kaRosShare === '' || rec.kaRosShare === null || rec.kaRosShare === undefined);
+  let owed = Math.round(total / 2), kaRos = null;
+  if (has) { kaRos = Number(rec.kaRosShare); owed = Math.round((rec.paidBy === 'Amel' ? kaRos : round2(amount - kaRos)) * rate); }
+  return { amount, rate, total, perPerson: owed, kaRosShare: kaRos };
+}
+
 // What each person bears of one bill: the non-payer bears perPerson, the payer the rest.
 function shares(b) {
   const other = b.perPerson, own = round2(b.total - b.perPerson);
@@ -410,6 +422,7 @@ function parseNum(v) {
   var CACHE = 'cw26sb', PINKEY = 'cw26sb_pin';
   var demo = /[?&]demo=1/.test(location.search);
   var state = { bills: [], reminders: [], tab: 'bills', filter: 'All', offline: false };
+  var server = { bills: [], reminders: [] };
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var unq = function (s) { return String(s == null ? '' : s).replace(/^'(?=[=+\-@])/, ''); }; // script prefixes a quote to neutralise formulas
@@ -435,20 +448,17 @@ function parseNum(v) {
   };
   var netErr = function (e) { return /Failed to fetch|Load failed|NetworkError|network connection/i.test(String(e && e.message)); };
   var newCid = function () { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); };
-  var dialogCid = '', remCid = '', savingR = false, wroteData = false;
+  var dialogCid = '', remCid = '';
   function demoWrite(table, action, rec) {
     var p, i;
     var list = demoDb[table];
     if (action === 'patch') { i = list.findIndex(function (x) { return x.id === rec.id; }); if (i < 0) throw new Error('not found'); Object.assign(list[i], rec); return list[i]; }
     if (action === 'delete') { demoDb[table] = list.filter(function (x) { return x.id !== rec.id; }); return rec; }
     if (table === 'bills') {
-      var amount = parseNum(rec.amount), rate = rec.currency === 'IDR' ? 1 : parseNum(rec.rate);
-      if (!(amount > 0)) throw new Error('Amount must be greater than 0');
-      if (!(rate > 0)) throw new Error('Rate must be greater than 0');
-      var total = Math.round(amount * rate);
-      var owed = Math.round(total / 2);
-      if (rec.kaRosShare !== '' && rec.kaRosShare != null) owed = Math.round((rec.paidBy === 'Amel' ? Number(rec.kaRosShare) : amount - Number(rec.kaRosShare)) * rate);
-      p = Object.assign({}, rec, { amount: amount, rate: rate, total: total, perPerson: owed });
+      var c = computeBill(rec);
+      if (!(c.amount > 0)) throw new Error('Amount must be greater than 0');
+      if (!(c.rate > 0)) throw new Error('Rate must be greater than 0');
+      p = Object.assign({}, rec, c);
     } else p = Object.assign({}, rec);
     if (action === 'add') { p.id = 'x' + Math.random().toString(36).slice(2, 8); p.added = new Date().toISOString().slice(0, 10); list.push(p); }
     else { i = list.findIndex(function (x) { return x.id === rec.id; }); if (i < 0) throw new Error('not found'); list[i] = p; }
@@ -466,30 +476,82 @@ function parseNum(v) {
       });
     },
     write: function (table, action, record) {
-      wroteData = false;
-      if (demo) { try { return Promise.resolve(demoWrite(table, action, record)); } catch (e) { return Promise.reject(e); } }
+      if (demo) { try { return Promise.resolve({ record: demoWrite(table, action, record), data: null }); } catch (e) { return Promise.reject(e); } }
       if (!SCRIPT_URL) return Promise.reject(new Error('Not connected to the sheet yet'));
       return fetch(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ pin: pin(), table: table, action: action, record: record }) })
-        .then(function (r) { return r.json(); }).then(function (d) { if (!d.ok) throw new Error(d.error); if (d.bills) { applyData(d); wroteData = true; } return d.record || d; });
+        .then(function (r) { return r.json(); }).then(function (d) { if (!d.ok) throw new Error(d.error); return { record: d.record || d, data: d }; });
     }
   };
 
   function applyData(d) {
-    state.bills = d.bills; state.reminders = d.reminders; state.ver = d.ver || 0; state.offline = false;
+    server.bills = d.bills; server.reminders = d.reminders; state.ver = d.ver || 0; state.offline = false;
+    overlay();
     if (!demo) { try { store.set(CACHE, JSON.stringify(d)); } catch (e) {} }
     var warn = '';
     if (!demo && !(d.ver >= 4)) warn = 'The Google Sheet script is not the newest version. Custom splits and faster saving need it: paste the newest Code.gs and deploy a new version.';
     else if (d.skipped && d.skipped.length) warn = d.skipped.length + (d.skipped.length === 1 ? ' row' : ' rows') + ' in the sheet were ignored (' + d.skipped.slice(0, 4).map(function (x) { return x.table + ' row ' + x.row + ': ' + x.why; }).join('; ') + '). Fix them in the sheet.';
     banner(warn);
-    render();
+    render(); updateBar(); pump();
   }
-  function afterWrite() { return wroteData ? null : refresh(); }
+
+  /* ---------- the save queue: the screen answers at once, the sheet catches up in the background ---------- */
+  var QKEY = 'cw26sb_q', queue = [], sending = false, retryT = null;
+  if (!demo) { try { queue = (JSON.parse(store.get(QKEY) || '[]') || []).map(function (i) { return { tid: i.tid, table: i.table, action: i.action, record: i.record, status: 'queued' }; }); } catch (e) { queue = []; } }
+  function saveQ() { if (!demo) store.set(QKEY, JSON.stringify(queue.map(function (i) { return { tid: i.tid, table: i.table, action: i.action, record: i.record }; }))); }
+  function overlay() {
+    var bills = server.bills.slice(), rems = server.reminders.slice(), today = new Date().toISOString().slice(0, 10);
+    queue.forEach(function (q) {
+      var isB = q.table === 'bills', list = isB ? bills : rems, i = list.findIndex(function (x) { return x.id === q.record.id; });
+      if (q.action === 'add') {
+        var base = isB ? Object.assign({}, q.record, computeBill(q.record), { added: today, paid: false }) : Object.assign({}, q.record, { done: false });
+        list.push(Object.assign(base, { id: q.tid, pending: true, failed: q.status === 'failed' }));
+      } else if (q.action === 'delete') { if (i >= 0) list.splice(i, 1); }
+      else if (i >= 0) {
+        var merged = Object.assign({}, list[i], q.record);
+        if (isB && q.action === 'update') Object.assign(merged, computeBill(merged));
+        list[i] = merged;
+      }
+    });
+    state.bills = bills; state.reminders = rems;
+  }
+  function enqueue(table, action, record) {
+    queue.push({ tid: 'tmp' + newCid(), table: table, action: action, record: record, status: 'queued' });
+    saveQ(); overlay(); render(); updateBar(); pump();
+  }
+  function pump() {
+    if (sending) return;
+    var q = queue.filter(function (x) { return x.status !== 'failed'; })[0];
+    if (!q) { updateBar(); return; }
+    sending = true; q.status = 'sending'; updateBar();
+    api.write(q.table, q.action, q.record).then(function (res) {
+      queue.splice(queue.indexOf(q), 1); saveQ();
+      if (res.data && res.data.bills) {
+        applyData(res.data);
+        var got = (q.table === 'bills' ? res.data.bills : res.data.reminders);
+        if (q.action === 'add' && res.record && res.record.id && !got.some(function (x) { return x.id === res.record.id; })) banner('The sheet did not confirm a new item. Check the sheet before entering it again.');
+      } else refresh();
+      sending = false; pump();
+    }).catch(function (err) {
+      sending = false;
+      if (netErr(err)) { q.status = 'queued'; clearTimeout(retryT); retryT = setTimeout(pump, 6000); }
+      else { q.status = 'failed'; q.error = err.message; }
+      overlay(); render(); updateBar();
+      if (!netErr(err)) pump();
+    });
+  }
+  function updateBar() {
+    var b = $('qbar'), failed = queue.filter(function (x) { return x.status === 'failed'; }), n = queue.length - failed.length;
+    if (!queue.length) { b.hidden = true; return; }
+    b.hidden = false; b.className = failed.length ? 'banner' : 'banner soft';
+    b.innerHTML = failed.length ? esc('A change was not saved: ' + failed[0].error) + ' <button type="button" class="link" data-q="retry">Try again</button><button type="button" class="link" data-q="discard">Discard</button>' : 'Saving ' + n + (n === 1 ? ' change' : ' changes') + ' to the sheet…';
+  }
 
   function refresh() {
     return api.load().then(applyData).catch(function (e) {
       if (e.message === 'bad pin') { store.del(PINKEY); return askPin('That PIN did not match. Try again.').then(refresh); }
       var c = null; try { c = JSON.parse(store.get(CACHE) || 'null'); } catch (x) {}
-      if (c) { state.bills = c.bills; state.reminders = c.reminders; }
+      if (c) { server.bills = c.bills; server.reminders = c.reminders; }
+      overlay();
       state.offline = true;
       banner(e.message === 'not-connected' ? 'Not connected to the sheet yet. Showing nothing until the script URL is set.' : netErr(e) ? 'Could not reach the sheet. Showing the last saved copy; changes will not be saved.' : 'The sheet answered with an error: ' + e.message + '. Showing the last saved copy.');
       render();
@@ -553,9 +615,9 @@ function parseNum(v) {
       '<button type="button" class="btn" id="addBill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add bill</button></div>';
     if (!list.length) return h + '<p class="empty">No bills here yet.</p>';
     return h + '<ul class="list">' + list.slice().reverse().map(function (b, i) {
-      return '<li class="row' + (b.paid ? ' done' : '') + '" style="--i:' + Math.min(i, 8) + '"><button type="button" class="main" data-edit="' + esc(b.id) + '"><span class="det">' + esc(unq(b.details) || unq(b.category)) + '</span><span class="meta"><span class="cat">' + esc(unq(b.category)) + '</span><span>' + esc(b.paidBy) + ' paid</span><span>Due ' + esc(fmtDay(b.payFor)) + '</span>' + splitText(b) + '</span></button>' +
+      return '<li class="row' + (b.paid ? ' done' : '') + '" style="--i:' + Math.min(i, 8) + '"><button type="button" class="main" data-edit="' + esc(b.id) + '"' + (b.pending ? ' disabled' : '') + '><span class="det">' + esc(unq(b.details) || unq(b.category)) + '</span><span class="meta"><span class="cat">' + esc(unq(b.category)) + '</span><span>' + esc(b.paidBy) + ' paid</span><span>Due ' + esc(fmtDay(b.payFor)) + '</span>' + splitText(b) + '</span></button>' +
         '<div class="amt"><b>' + fmtRp(b.total) + '</b>' + '<small>' + (b.currency === 'CNY' ? esc(rpCny(b)) + ', ' : '') + (b.paidBy === 'Amel' ? 'Ka Ros' : 'Amel') + ' owes ' + fmtRp(b.perPerson) + '</small></div>' +
-        '<label class="chk"><input type="checkbox" data-paid="' + esc(b.id) + '"' + (b.paid ? ' checked' : '') + '>' + tick() + '<span>Settled</span></label></li>';
+        (b.pending ? '<span class="tag' + (b.failed ? ' late' : '') + '">' + (b.failed ? 'Not saved' : 'Saving…') + '</span>' : '<label class="chk"><input type="checkbox" data-paid="' + esc(b.id) + '"' + (b.paid ? ' checked' : '') + '>' + tick() + '<span>Settled</span></label>') + '</li>';
     }).join('') + '</ul>';
   }
 
@@ -617,8 +679,8 @@ function parseNum(v) {
     var t0 = new Date(today.getFullYear(), today.getMonth(), today.getDate());
     var custom = mine.map(function (r) {
       var late = !r.done && new Date(r.due + 'T00:00:00') < t0;
-      return '<li class="row' + (r.done ? ' done' : '') + '"><button type="button" class="main" data-redit="' + esc(r.id) + '"><span class="rem-title">' + esc(unq(r.title)) + '</span><span class="meta"><span class="tag' + (late ? ' late' : '') + '">' + (late ? 'Overdue, ' : 'Due ') + esc(r.due) + '</span>' + (r.note ? '<span>' + esc(unq(r.note)) + '</span>' : '') + '</span></button><span></span>' +
-        '<label class="chk"><input type="checkbox" data-rdone="' + esc(r.id) + '"' + (r.done ? ' checked' : '') + '>' + tick() + '<span>Done</span></label></li>';
+      return '<li class="row' + (r.done ? ' done' : '') + '"><button type="button" class="main" data-redit="' + esc(r.id) + '"' + (r.pending ? ' disabled' : '') + '><span class="rem-title">' + esc(unq(r.title)) + '</span><span class="meta"><span class="tag' + (late ? ' late' : '') + '">' + (late ? 'Overdue, ' : 'Due ') + esc(r.due) + '</span>' + (r.note ? '<span>' + esc(unq(r.note)) + '</span>' : '') + '</span></button><span></span>' +
+        (r.pending ? '<span class="tag' + (r.failed ? ' late' : '') + '">' + (r.failed ? 'Not saved' : 'Saving…') + '</span>' : '<label class="chk"><input type="checkbox" data-rdone="' + esc(r.id) + '"' + (r.done ? ' checked' : '') + '>' + tick() + '<span>Done</span></label>') + '</li>';
     }).join('');
     return '<div class="bar"><span class="hint">Payment dates follow your bills by themselves.</span><button type="button" class="btn" id="addRem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add reminder</button></div><ul class="list">' + auto + custom + '</ul>';
   }
@@ -699,22 +761,14 @@ function parseNum(v) {
       rec.kaRosShare = sr2;
     }
     if (editing) { rec.id = editing.id; rec.sig = editing.sig; } else rec.cid = dialogCid;
-    var btn = $('bSave'), label = btn.textContent; busy(btn, true); btn.textContent = 'Saving…'; $('bErr').textContent = '';
-    api.write('bills', editing ? 'update' : 'add', rec).then(function (saved) {
-      return (wroteData ? Promise.resolve() : refresh()).then(function () {
-        if (!demo && saved && saved.id && !state.bills.some(function (b) { return b.id === saved.id; })) throw new Error('The sheet did not confirm this bill. Check the sheet before entering it again.');
-        $('dBill').close(); toast(editing ? 'Bill updated' : 'Bill added');
-      });
-    }).catch(function (err) {
-      $('bErr').textContent = netErr(err) ? 'Could not reach the sheet. Nothing was confirmed, tap Save again to retry.' : err.message;
-      if (/changed by someone/.test(err.message)) refresh();
-    }).then(function () { busy(btn, false); btn.textContent = label; });
+    if (editing && queue.some(function (x) { return x.record && x.record.id === rec.id; })) delete rec.sig; // an earlier change of this bill is still on its way
+    enqueue('bills', editing ? 'update' : 'add', rec);
+    $('dBill').close(); toast(editing ? 'Saving changes…' : 'Saving…');
   });
   $('bDel').addEventListener('click', function () { $('bConfirm').hidden = false; $('bDelYes').focus(); });
   $('bDelNo').addEventListener('click', function () { $('bConfirm').hidden = true; $('bDel').focus(); });
   $('bDelYes').addEventListener('click', function () {
-    api.write('bills', 'delete', { id: editing.id }).then(function () { $('dBill').close(); toast('Bill deleted'); return afterWrite(); })
-      .catch(function (err) { $('bErr').textContent = err.message; });
+    enqueue('bills', 'delete', { id: editing.id }); $('dBill').close(); toast('Deleting…');
   });
 
   /* ---------- reminder dialog ---------- */
@@ -732,19 +786,13 @@ function parseNum(v) {
     if (!rec.title) { $('mErr').textContent = 'Give the reminder a title.'; return; }
     if (!rec.due) { $('mErr').textContent = 'Pick a due date.'; return; }
     if (editingR) rec.id = editingR.id; else rec.cid = remCid;
-    if (savingR) return; savingR = true;
-    api.write('reminders', editingR ? 'update' : 'add', rec).then(function (saved) {
-      return (wroteData ? Promise.resolve() : refresh()).then(function () {
-        if (!demo && saved && saved.id && !state.reminders.some(function (r) { return r.id === saved.id; })) throw new Error('The sheet did not confirm this reminder. Check the sheet before entering it again.');
-        $('dRem').close(); toast('Reminder saved');
-      });
-    }).catch(function (err) { $('mErr').textContent = netErr(err) ? 'Could not reach the sheet. Nothing was confirmed, tap Save again to retry.' : err.message; }).then(function () { savingR = false; });
+    enqueue('reminders', editingR ? 'update' : 'add', rec);
+    $('dRem').close(); toast('Saving…');
   });
   $('mDel').addEventListener('click', function () { $('mConfirm').hidden = false; $('mDelYes').focus(); });
   $('mDelNo').addEventListener('click', function () { $('mConfirm').hidden = true; $('mDel').focus(); });
   $('mDelYes').addEventListener('click', function () {
-    api.write('reminders', 'delete', { id: editingR.id }).then(function () { $('dRem').close(); toast('Reminder deleted'); return afterWrite(); })
-      .catch(function (err) { $('mErr').textContent = err.message; });
+    enqueue('reminders', 'delete', { id: editingR.id }); $('dRem').close(); toast('Deleting…');
   });
 
   /* ---------- shared events ---------- */
@@ -762,6 +810,12 @@ function parseNum(v) {
     var tp = t.closest('[data-tip]'); if (tp) showTip(tp); else tip.hidden = true;
     if (t.closest('[data-close]')) { t.closest('dialog').close(); return; }
     if (t.matches('dialog')) { t.close(); return; } // click on backdrop
+    var qa = t.closest('[data-q]');
+    if (qa) {
+      if (qa.dataset.q === 'retry') queue.forEach(function (x) { if (x.status === 'failed') x.status = 'queued'; });
+      else queue = queue.filter(function (x) { return x.status !== 'failed'; });
+      saveQ(); overlay(); render(); updateBar(); pump(); return;
+    }
     var dd = t.closest('[data-due-detail]'); if (dd) return openDetail(dd.dataset.dueDetail);
     var f = t.closest('[data-filter]'); if (f) { state.filter = f.dataset.filter; render(); return; }
     if (t.closest('#addBill')) return openBill();
@@ -771,8 +825,16 @@ function parseNum(v) {
   });
   $('panel').addEventListener('change', function (e) {
     var el = e.target, b, r;
-    if (el.dataset.paid) { b = state.bills.filter(function (x) { return x.id === el.dataset.paid; })[0]; if (el.checked) burst(el.parentNode.querySelector('.box')); (state.ver >= 3 ? api.write('bills', 'patch', { id: b.id, paid: el.checked }) : api.write('bills', 'update', Object.assign({}, b, { paid: el.checked }))).then(afterWrite).then(function () { if (el.checked && state.bills.length && !balances(state.bills).length) storm(); }).catch(function (err) { el.checked = !el.checked; toast(netErr(err) ? 'Could not reach the sheet. Nothing was saved.' : err.message, true); refresh(); }); }
-    if (el.dataset.rdone) { r = state.reminders.filter(function (x) { return x.id === el.dataset.rdone; })[0]; (state.ver >= 3 ? api.write('reminders', 'patch', { id: r.id, done: el.checked }) : api.write('reminders', 'update', Object.assign({}, r, { done: el.checked }))).then(afterWrite).catch(function (err) { el.checked = !el.checked; toast(netErr(err) ? 'Could not reach the sheet. Nothing was saved.' : err.message, true); refresh(); }); }
+    if (el.dataset.paid) {
+      b = state.bills.filter(function (x) { return x.id === el.dataset.paid; })[0]; if (!b) return;
+      if (el.checked) burst(el.parentNode.querySelector('.box'));
+      enqueue('bills', state.ver >= 3 ? 'patch' : 'update', state.ver >= 3 ? { id: b.id, paid: el.checked } : Object.assign({}, b, { paid: el.checked }));
+      if (el.checked && state.bills.length && !balances(state.bills).length) storm();
+    }
+    if (el.dataset.rdone) {
+      r = state.reminders.filter(function (x) { return x.id === el.dataset.rdone; })[0]; if (!r) return;
+      enqueue('reminders', state.ver >= 3 ? 'patch' : 'update', state.ver >= 3 ? { id: r.id, done: el.checked } : Object.assign({}, r, { done: el.checked }));
+    }
   });
   TABS.forEach(function (t) { $('tab-' + t).addEventListener('click', function () { state.tab = t; render(); }); });
   $('tab-bills').parentNode.addEventListener('keydown', function (e) {
@@ -829,7 +891,7 @@ function parseNum(v) {
 
   // Keep every device in step: re-read the sheet every 30 s and whenever the page comes back to the front.
   function autoSync() {
-    if (document.hidden || demo || !SCRIPT_URL || !pin() || document.querySelector('dialog[open]')) return;
+    if (document.hidden || demo || !SCRIPT_URL || !pin() || queue.length || document.querySelector('dialog[open]')) return;
     refresh();
   }
   setInterval(autoSync, 30000);
