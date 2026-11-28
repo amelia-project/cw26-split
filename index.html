@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>China Winter 2026 · Split Bill</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#E3EEF3">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Split Bill">
+<meta name="description" content="Shared trip costs for Amel and Ka Ros, split 50/50, with payment reminders.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Young+Serif&display=swap" rel="stylesheet">
+<style>
+/* Hallmark · v2.0.0 · theme: custom (cozy winter card, spruce and berry on snow) · genre: editorial · scope: app · direction by request */
+/* critique: a money app easily becomes a grey table of cards; fixed by one ice panel for the answer (who pays whom), plain hairline rows for the bills, serif only for the few headings, figures in the body face */
+:root{color-scheme:light;
+--snow:#F6F9FB;--ice:#E3EEF3;--paper:#FBFDFE;--ink:#1B2A29;--muted:#53686A;--line:#D2E0E6;
+--spruce:#1F4D3F;--spruce-soft:#DCEBE4;--on-spruce:#F5FAF7;--berry:#A02F45;--berry-soft:#F6E2E6;
+--scrim:rgba(27,42,41,.5);--flake:#8DB9D2;--spruce-deep:#17392F;
+--font-head:"Young Serif",Georgia,"Times New Roman",serif;
+--font-body:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+--ease:cubic-bezier(.2,.7,.2,1);--t-hover:120ms;--t-base:220ms;
+--r-sm:8px;--r-md:14px;--r-lg:20px;--r-full:999px;
+--s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;--s7:48px}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{overflow-x:clip}
+html{scroll-padding-top:16px}
+body{margin:0;font-family:var(--font-body);font-size:16px;line-height:1.5;color:var(--ink);background:var(--snow) linear-gradient(180deg,var(--ice),rgba(246,249,251,0) 360px) no-repeat;-webkit-font-smoothing:antialiased}
+h1,h2,h3{text-wrap:balance;font-family:var(--font-head);font-weight:400;margin:0;line-height:1.15;overflow-wrap:break-word;min-width:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--spruce);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.wrap{max-width:880px;margin:0 auto;padding:var(--s5) max(16px,env(safe-area-inset-right)) var(--s7) max(16px,env(safe-area-inset-left));position:relative;z-index:1}
+#snow{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:0}
+#snow i{position:absolute;top:0;border-radius:50%;background:var(--flake);opacity:.75;animation:fall linear infinite}
+#snow i.st{animation-iteration-count:1;animation-fill-mode:forwards}
+@keyframes fall{0%{transform:translate3d(0,-5vh,0)}50%{transform:translate3d(var(--dx,0),50vh,0)}100%{transform:translate3d(calc(var(--dx,0px) * -.4),105vh,0)}}
+.b{position:fixed;width:8px;height:8px;margin:calc(var(--s1) * -1) 0 0 calc(var(--s1) * -1);border-radius:50%;background:var(--flake);pointer-events:none;z-index:9;animation:burst 900ms var(--ease) forwards}
+@keyframes burst{0%{opacity:1;transform:translate(0,0)}55%{opacity:1;transform:translate(var(--bx),var(--by))}100%{opacity:0;transform:translate(calc(var(--bx) * 1.3),calc(var(--by) + 90px))}}
+
+/* header */
+.top{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--s4);flex-wrap:wrap;padding-bottom:var(--s5)}
+.top h1{font-size:clamp(28px,5vw,40px);letter-spacing:-.01em;display:flex;align-items:center;gap:var(--s2)}
+.mark{flex:none;width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:50%;background:transparent;color:var(--spruce);transition:transform 500ms var(--ease),background-color var(--t-hover)}
+.mark:hover{transform:rotate(60deg);background:var(--spruce-soft)}
+.mark:active{transform:rotate(120deg) scale(.92)}
+.mark svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.trip{display:inline-block;margin-top:var(--s3);padding:var(--s1) var(--s3);border-radius:var(--r-sm);background:var(--berry-soft);color:var(--berry);font-size:14px;font-weight:600}
+.top p{margin:var(--s2) 0 0;color:var(--muted)}
+.btn:active,.chip:active,.tab:active,.pill:active span{transform:translateY(1px)}
+.banner{margin:0 0 var(--s4);padding:var(--s3) var(--s4);border-radius:var(--r-sm);background:var(--berry-soft);color:var(--berry);font-weight:500}
+.banner[hidden]{display:none}
+
+/* summary: the one ice panel */
+.summary{background:var(--ice);border-radius:var(--r-lg);padding:var(--s5);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:var(--s5);align-items:start;position:relative}
+.figs{display:grid;gap:var(--s4)}
+.figs small{display:block;color:var(--muted);font-size:14px}
+.figs b{font-family:var(--font-head);font-size:clamp(26px,4vw,34px);font-weight:400;font-variant-numeric:tabular-nums;color:var(--spruce)}
+.owes{list-style:none;margin:0;padding:0;display:grid;gap:var(--s3)}
+.owes li{display:grid;grid-template-columns:1fr auto;gap:2px var(--s3);padding-bottom:var(--s3);border-bottom:1px solid var(--line)}
+.owes li:last-child{border-bottom:0;padding-bottom:0}
+.owes b{font-variant-numeric:tabular-nums;font-size:18px}
+.owes .when{grid-column:1/-1;color:var(--muted);font-size:14px}
+.owes .when.late{color:var(--berry);font-weight:600}
+.square{display:flex;align-items:center;gap:var(--s4);color:var(--spruce);font-family:var(--font-head);font-size:20px}
+.stamp{flex:none;display:grid;place-items:center;width:84px;height:84px;border:2px solid var(--spruce);border-radius:50%;font-family:var(--font-head);font-weight:400;font-size:15px;transform:rotate(-8deg);animation:stamp var(--t-base) var(--ease) both}
+@keyframes stamp{from{opacity:0;transform:rotate(-8deg) scale(1.5)}to{opacity:1;transform:rotate(-8deg) scale(1)}}
+
+/* tabs */
+.tabs{position:relative;display:flex;gap:var(--s2);margin:var(--s6) 0 var(--s4);border-bottom:1px solid var(--line)}
+.tab{background:none;border:0;border-bottom:3px solid transparent;padding:var(--s3) var(--s4);min-height:44px;font-weight:600;color:var(--muted);transition:color var(--t-hover),border-color var(--t-hover)}
+.tab:hover{color:var(--spruce)}
+.tab[aria-selected=true]{color:var(--spruce)}
+.ind{position:absolute;left:0;bottom:-1px;width:100px;height:3px;background:var(--berry);transform-origin:left;transition:transform var(--t-move) var(--ease);pointer-events:none}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);flex-wrap:wrap;margin-bottom:var(--s3)}
+.chips{display:flex;gap:var(--s2);flex-wrap:wrap}
+.chip{min-height:36px;padding:0 var(--s3);border:1px solid var(--line);background:var(--paper);border-radius:var(--r-full);font-size:14px;font-weight:500;transition:background-color var(--t-hover),border-color var(--t-hover),color var(--t-hover)}
+.chip:hover{border-color:var(--spruce)}
+.chip[aria-pressed=true]{background:var(--spruce);border-color:var(--spruce);color:var(--on-spruce)}
+.btn{display:inline-flex;align-items:center;gap:var(--s2);min-height:44px;padding:0 var(--s5);border-radius:var(--r-full);border:1px solid var(--spruce);background:var(--spruce);color:var(--on-spruce);font-weight:600;transition:background-color var(--t-hover),border-color var(--t-hover)}
+.btn:hover{background:var(--spruce-deep);border-color:var(--spruce-deep)}
+.btn.ghost{background:transparent;color:var(--spruce)}
+.btn.ghost:hover{background:var(--spruce-soft)}
+.btn.danger{background:transparent;border-color:var(--berry);color:var(--berry)}
+.btn.danger:hover{background:var(--berry-soft)}
+.btn svg{width:18px;height:18px}
+
+/* list rows */
+.list{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.row{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:var(--s3) var(--s4);align-items:center;padding:var(--s3) 0;border-bottom:1px solid var(--line);animation:rise var(--t-base) var(--ease) both;animation-delay:calc(var(--i,0) * 30ms)}
+.row::before{content:"";position:absolute;left:-10px;top:var(--s3);bottom:var(--s3);width:3px;border-radius:2px;background:var(--berry);transform:scaleY(0);transition:transform var(--t-base) var(--ease)}
+.row:hover::before{transform:scaleY(1)}
+.prog{display:grid;gap:var(--s2);font-size:14px;color:var(--muted)}
+.track{height:8px;border-radius:var(--r-sm);background:var(--paper);overflow:hidden}
+.fill{height:100%;width:100%;border-radius:var(--r-sm);background:var(--spruce);transform-origin:left;animation:grow 700ms var(--ease) both}
+@keyframes grow{from{transform:scaleX(0)}}
+dialog[open] form>*{animation:rise var(--t-base) var(--ease) both}
+dialog[open] form>*:nth-child(2){animation-delay:40ms}
+dialog[open] form>*:nth-child(3){animation-delay:80ms}
+dialog[open] form>*:nth-child(4){animation-delay:120ms}
+dialog[open] form>*:nth-child(5){animation-delay:160ms}
+dialog[open] form>*:nth-child(6){animation-delay:200ms}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.main{display:grid;gap:2px;text-align:left;background:none;border:0;padding:var(--s2) 0;min-height:44px;min-width:0;border-radius:var(--r-sm)}
+.main:hover .det{color:var(--spruce)}
+.cat{font-size:14px;color:var(--berry);font-weight:600}
+.det{font-weight:600;overflow-wrap:anywhere;transition:color var(--t-hover)}
+.meta{display:flex;gap:var(--s3);flex-wrap:wrap;color:var(--muted);font-size:14px}
+.amt{text-align:right}
+.amt b{display:block;font-variant-numeric:tabular-nums}
+.amt small{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+.chk{display:inline-flex;align-items:center;gap:var(--s2);min-height:44px;font-size:14px;color:var(--muted);cursor:pointer}
+.chk input{position:absolute;opacity:0;width:44px;height:44px;margin:0;cursor:pointer}
+.box{flex:none;width:24px;height:24px;border:2px solid var(--muted);border-radius:7px;display:grid;place-items:center;background:var(--paper);transition:background-color var(--t-hover),border-color var(--t-hover)}
+.box svg{width:16px;height:16px;fill:none;stroke:var(--on-spruce);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:20;stroke-dashoffset:20;transition:stroke-dashoffset var(--t-base) var(--ease)}
+.chk input:checked~.box{background:var(--spruce);border-color:var(--spruce)}
+.chk input:checked~.box svg{stroke-dashoffset:0}
+.chk input:focus-visible~.box{outline:2px solid var(--spruce);outline-offset:2px}
+.chk input:disabled~.box{background:var(--ice);border-color:var(--line)}.chk:has(input:disabled){cursor:not-allowed}
+.row.done .det,.row.done .amt b{color:var(--muted)}
+.empty{padding:var(--s6) 0;color:var(--muted);text-align:center}
+.tag{display:inline-block;padding:2px var(--s3);border-radius:var(--r-full);background:var(--spruce-soft);color:var(--spruce);font-size:13px;font-weight:600}
+.tag.late{background:var(--berry-soft);color:var(--berry)}
+.rem-lines{margin:var(--s1) 0 0;padding:0;list-style:none;font-size:14px;color:var(--muted)}
+.rem-title{font-weight:600}
+.hint{font-size:13px;color:var(--muted)}
+.link{background:none;border:0;padding:var(--s2) 0;min-height:44px;color:var(--spruce);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.link:hover{color:var(--berry)}
+.pay .link{color:inherit;display:block}
+dialog.wide{max-width:680px}
+.net{display:grid;gap:var(--s1);margin-top:var(--s3);padding:var(--s3) var(--s4);border-radius:var(--r-sm);background:var(--spruce-soft);color:var(--spruce);font-variant-numeric:tabular-nums}
+.net div{display:flex;justify-content:space-between;gap:var(--s3)}
+.net .total{font-weight:700;font-size:18px;border-top:1px solid var(--line);padding-top:var(--s2);margin-top:var(--s1)}
+.sum h3{font-size:20px;margin:var(--s6) 0 var(--s3)}
+.sum h3:first-child{margin-top:0}
+.pay{padding:var(--s4) var(--s5);border-radius:var(--r-md);background:var(--spruce-soft);color:var(--spruce);font-size:18px}
+.pay b{font-family:var(--font-head);font-weight:400;font-size:clamp(22px,4vw,28px);display:block;font-variant-numeric:tabular-nums}
+.pay.ok{background:var(--ice)}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:var(--s3) var(--s2);text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:14px;font-weight:600;color:var(--muted)}
+td.n,th.n{text-align:right;white-space:nowrap}
+tfoot td{font-weight:700;border-bottom:0}
+td .late{color:var(--berry);font-weight:600}
+
+/* dialogs */
+dialog{border:0;border-radius:var(--r-lg);padding:0;width:calc(100% - 24px);max-width:520px;max-height:calc(100dvh - 24px);background:var(--paper);color:var(--ink);overflow:auto}
+dialog::backdrop{background:var(--scrim)}
+dialog[open]{animation:pop var(--t-base) var(--ease)}
+@keyframes pop{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+dialog form{padding:var(--s5);display:grid;gap:var(--s4)}
+dialog h2{font-size:24px}
+.field{display:grid;gap:var(--s1);border:0;margin:0;padding:0;min-width:0}
+.field>label,.field>legend{font-size:14px;font-weight:600;color:var(--muted);padding:0}
+input[type=text],input[type=date],input[type=password],input[type=number],textarea{width:100%;min-height:44px;padding:0 var(--s3);border:1px solid var(--line);border-radius:var(--r-sm);background:var(--snow);transition:border-color var(--t-hover)}
+textarea{padding:var(--s3);min-height:80px;resize:vertical}
+input:hover,textarea:hover{border-color:var(--muted)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--s3);align-items:start}
+.pills{display:flex;gap:var(--s2);flex-wrap:wrap}
+.pill{position:relative}
+.pill input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.pill span{display:inline-flex;align-items:center;min-height:44px;padding:0 var(--s4);border:1px solid var(--line);border-radius:var(--r-full);font-weight:500;background:var(--snow);transition:background-color var(--t-hover),border-color var(--t-hover),color var(--t-hover)}
+.pill input:checked+span{background:var(--spruce);border-color:var(--spruce);color:var(--on-spruce)}
+.pill input:focus-visible+span{outline:2px solid var(--spruce);outline-offset:2px}
+.prev{padding:var(--s3) var(--s4);border-radius:var(--r-sm);background:var(--spruce-soft);color:var(--spruce);font-weight:600;min-height:48px;font-variant-numeric:tabular-nums}
+.err{color:var(--berry);font-weight:500;min-height:0}
+.err:empty{display:none}
+.actions{display:flex;gap:var(--s3);justify-content:flex-end;flex-wrap:wrap}
+.actions .left{margin-right:auto}
+.confirm{display:flex;gap:var(--s3);align-items:center;flex-wrap:wrap;padding:var(--s3);border-radius:var(--r-sm);background:var(--berry-soft);color:var(--berry);font-weight:500}
+.confirm[hidden]{display:none}
+#toast{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translate(-50%,24px);opacity:0;pointer-events:none;background:var(--ink);color:var(--snow);padding:var(--s3) var(--s5);border-radius:var(--r-full);font-weight:500;z-index:10;transition:opacity var(--t-base),transform var(--t-base) var(--ease);max-width:calc(100vw - 32px)}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+#toast.bad{background:var(--berry)}
+
+@media (max-width:640px){
+.summary{grid-template-columns:minmax(0,1fr)}
+.row{grid-template-columns:minmax(0,1fr) auto}
+.row .chk{grid-column:1/-1;justify-self:start;min-height:36px}
+}
+@media (prefers-reduced-motion:reduce){
+*,*::before,*::after{animation-duration:.001ms!important;animation-delay:0ms!important;transition-duration:.001ms!important}
+#snow{display:none}
+}
+</style>
+</head>
+<body>
+<div id="snow" aria-hidden="true"></div>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1><button class="mark" id="flakeBtn" type="button" aria-label="Let it snow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M9.5 4.2 12 6.7l2.5-2.5M9.5 19.8 12 17.3l2.5 2.5"/></svg></button>China Winter 2026</h1>
+      <p>Shared costs for Amel and Ka Ros, split 50/50.</p>
+      <span class="trip" id="trip" hidden></span>
+    </div>
+  </header>
+  <div class="banner" id="banner" role="status" hidden></div>
+  <section class="summary" id="summary" aria-live="polite"></section>
+
+  <div class="tabs" role="tablist" aria-label="Sections">
+    <span class="ind" id="ind" aria-hidden="true"></span>
+    <button class="tab" role="tab" id="tab-bills" aria-controls="panel" aria-selected="true">Bills</button>
+    <button class="tab" role="tab" id="tab-sum" aria-controls="panel" aria-selected="false" tabindex="-1">Summary</button>
+    <button class="tab" role="tab" id="tab-rem" aria-controls="panel" aria-selected="false" tabindex="-1">Reminders</button>
+  </div>
+  <section id="panel" role="tabpanel" aria-labelledby="tab-bills"></section>
+</div>
+
+<dialog id="dBill" aria-labelledby="dBillT">
+  <form id="fBill" novalidate>
+    <h2 id="dBillT">Add bill</h2>
+    <div class="field"><label for="bCat">Category</label>
+      <div class="chips" id="bCats"></div>
+      <input type="text" id="bCat" autocomplete="off" placeholder="Or type your own" required>
+    </div>
+    <div class="field"><label for="bDet">Details</label><input type="text" id="bDet" autocomplete="off" placeholder="What was it for?"></div>
+    <div class="two">
+      <div class="field"><label for="bAmt">Amount</label><input type="text" id="bAmt" inputmode="decimal" autocomplete="off" required></div>
+      <fieldset class="field"><legend>Currency</legend>
+        <div class="pills" id="bCur"><label class="pill"><input type="radio" name="cur" value="CNY" checked><span>CNY ¥</span></label><label class="pill"><input type="radio" name="cur" value="IDR"><span>IDR Rp</span></label></div>
+      </fieldset>
+    </div>
+    <div class="field" id="rateField"><label for="bRate">Rate for this bill (Rp per ¥1)</label><input type="text" id="bRate" inputmode="decimal" autocomplete="off"></div>
+    <div class="prev" id="prev" aria-live="polite"></div>
+    $1</legend>
+        <div class="pills"><label class="pill"><input type="radio" name="by" value="Amel" checked><span>Amel</span></label><label class="pill"><input type="radio" name="by" value="Ka Ros"><span>Ka Ros</span></label></div>
+      </fieldset>
+      <div class="field"><label for="bDue">Due date</label><input type="date" id="bDue" required></div>
+    </div>
+    <div class="chips" id="bDues" aria-label="Dates already used"></div>
+    <div class="err" id="bErr" role="alert"></div>
+    <div class="confirm" id="bConfirm" hidden><span>Delete this bill for good?</span><button type="button" class="btn danger" id="bDelYes">Yes, delete</button><button type="button" class="btn ghost" id="bDelNo">Keep it</button></div>
+    <div class="actions"><button type="button" class="btn danger left" id="bDel" hidden>Delete</button><button type="button" class="btn ghost" data-close>Cancel</button><button type="submit" class="btn" id="bSave">Save bill</button></div>
+  </form>
+</dialog>
+
+
+<dialog id="dRem" aria-labelledby="dRemT">
+  <form id="fRem" novalidate>
+    <h2 id="dRemT">Add reminder</h2>
+    <div class="field"><label for="mTitle">Title</label><input type="text" id="mTitle" autocomplete="off" required></div>
+    <div class="field"><label for="mDue">Due date</label><input type="date" id="mDue" required></div>
+    <div class="field"><label for="mNote">Note</label><textarea id="mNote"></textarea></div>
+    <div class="err" id="mErr" role="alert"></div>
+    <div class="confirm" id="mConfirm" hidden><span>Delete this reminder?</span><button type="button" class="btn danger" id="mDelYes">Yes, delete</button><button type="button" class="btn ghost" id="mDelNo">Keep it</button></div>
+    <div class="actions"><button type="button" class="btn danger left" id="mDel" hidden>Delete</button><button type="button" class="btn ghost" data-close>Cancel</button><button type="submit" class="btn">Save reminder</button></div>
+  </form>
+</dialog>
+
+<dialog id="dPin" aria-labelledby="dPinT">
+  <form id="fPin" novalidate>
+    <h2 id="dPinT">Enter PIN</h2>
+    <p class="hint" style="margin:0">The shared PIN Amel set up for this sheet. It is remembered on this device.</p>
+    <div class="field"><label for="pIn">PIN</label><input type="password" id="pIn" autocomplete="off" required></div>
+    <div class="err" id="pErr" role="alert"></div>
+    <div class="actions"><button type="submit" class="btn">Open</button></div>
+  </form>
+</dialog>
+<dialog id="dDue" class="wide" aria-labelledby="dDueT">
+  <form method="dialog" id="fDue">
+    <h2 id="dDueT">Details</h2>
+    <div id="dDueBody"></div>
+    <div class="actions"><button type="button" class="btn" data-close>Close</button></div>
+  </form>
+</dialog>
+<div id="toast" role="status"></div>
+
+<script id="core">
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+// '2026-12-05' -> '05 Dec' (year only when it is not 2026)
+function fmtDay(iso) {
+  const [y, m, d] = iso.split('-');
+  return d + ' ' + MONTHS[+m - 1] + (y === '2026' ? '' : ' ' + y);
+}
+
+function round2(x) { return Math.round(x * 100) / 100; }
+
+function fmtRp(n) { return 'Rp ' + Math.round(n).toLocaleString('en-US'); }
+
+// Net unpaid money per due date: positive means Ka Ros owes Amel.
+function balances(bills) {
+  const net = {};
+  for (const b of bills) {
+    if (b.paid) continue;
+    net[b.payFor] = (net[b.payFor] || 0) + (b.paidBy === 'Amel' ? b.perPerson : -b.perPerson);
+  }
+  return Object.keys(net).sort().map(k => ({ payFor: k, v: round2(net[k]) })).filter(x => x.v !== 0)
+    .map(x => x.v > 0 ? { payFor: x.payFor, from: 'Ka Ros', to: 'Amel', amount: x.v } : { payFor: x.payFor, from: 'Amel', to: 'Ka Ros', amount: -x.v });
+}
+
+function dueStatus(bills, payFor, today) {
+  const t = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const dueDate = new Date(payFor + 'T00:00:00');
+  const outstanding = balances(bills.filter(b => b.payFor === payFor)).map(({ from, to, amount }) => ({ from, to, amount }));
+  return { dueDate, daysLeft: Math.round((dueDate - t) / 864e5), outstanding, settled: outstanding.length === 0 };
+}
+
+function totals(bills) {
+  return { total: round2(bills.reduce((s, b) => s + b.total, 0)), perPerson: round2(bills.reduce((s, b) => s + b.perPerson, 0)) };
+}
+
+// Spending grouped by category, biggest first.
+function byCategory(bills) {
+  const m = {};
+  for (const b of bills) {
+    const c = m[b.category] || (m[b.category] = { category: b.category, count: 0, total: 0, perPerson: 0 });
+    c.count++; c.total = round2(c.total + b.total); c.perPerson = round2(c.perPerson + b.perPerson);
+  }
+  return Object.values(m).sort((a, b) => b.total - a.total);
+}
+
+// Every unpaid bill netted into one "who pays whom" (null when square).
+function grandBalance(bills) {
+  let n = 0;
+  for (const x of balances(bills)) n += x.from === 'Ka Ros' ? x.amount : -x.amount;
+  n = round2(n);
+  return n === 0 ? null : n > 0 ? { from: 'Ka Ros', to: 'Amel', amount: n } : { from: 'Amel', to: 'Ka Ros', amount: -n };
+}
+
+// "1,250.5", "¥300", "Rp 1.500.000" -> number (NaN when unusable)
+function parseNum(v) {
+  let s = String(v == null ? '' : v).replace(/[^\d.,]/g, '');
+  if (!s) return NaN;
+  s = /^\d{1,3}(\.\d{3})+$/.test(s) ? s.replace(/\./g, '') : s.replace(/,/g, '');
+  return Number(s);
+}
+</script>
+
+<script id="app">
+(function () {
+  'use strict';
+  var SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbynSn0RRbKCYgsUZBO_Gfr8QNxU_fGY_JVEsz23sQVthdFlMebGXUtagqii9ouVc90/exec'; // paste the deployed Apps Script web app URL here (see apps-script/SETUP.md)
+  var CATS = ['Hotel', 'Train', 'Bus', 'Tour', 'Food', 'Money Change', 'Others'];
+  var TABS = ['bills', 'sum', 'rem'];
+  var CACHE = 'cw26sb', PINKEY = 'cw26sb_pin';
+  var demo = /[?&]demo=1/.test(location.search);
+  var state = { bills: [], reminders: [], tab: 'bills', filter: 'All', offline: false };
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var unq = function (s) { return String(s == null ? '' : s).replace(/^'(?=[=+\-@])/, ''); }; // script prefixes a quote to neutralise formulas
+
+  // Older iPhones (before iOS 15.4) have no <dialog>.showModal; fall back to plain open/close.
+  if (window.HTMLDialogElement && !HTMLDialogElement.prototype.showModal) {
+    HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
+    HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); };
+  }
+  window.addEventListener('error', function (e) { var b = document.getElementById('banner'); if (b) { b.textContent = 'Something went wrong on this page: ' + e.message; b.hidden = false; } });
+
+  /* ---------- data layer ---------- */
+  var demoDb = {
+    bills: [],
+    reminders: []
+  };
+  function demoWrite(table, action, rec) {
+    var p, i;
+    var list = demoDb[table];
+    if (action === 'delete') { demoDb[table] = list.filter(function (x) { return x.id !== rec.id; }); return rec; }
+    if (table === 'bills') {
+      var amount = parseNum(rec.amount), rate = rec.currency === 'IDR' ? 1 : parseNum(rec.rate);
+      if (!(amount > 0)) throw new Error('Amount must be greater than 0');
+      if (!(rate > 0)) throw new Error('Rate must be greater than 0');
+      var total = Math.round(amount * rate);
+      p = Object.assign({}, rec, { amount: amount, rate: rate, total: total, perPerson: Math.round(total / 2) });
+    } else p = Object.assign({}, rec);
+    if (action === 'add') { p.id = 'x' + Math.random().toString(36).slice(2, 8); p.added = new Date().toISOString().slice(0, 10); list.push(p); }
+    else { i = list.findIndex(function (x) { return x.id === rec.id; }); if (i < 0) throw new Error('not found'); list[i] = p; }
+    return p;
+  }
+
+  var pin = function () { return localStorage.getItem(PINKEY) || ''; };
+  var api = {
+    load: function () {
+      if (demo) return Promise.resolve(JSON.parse(JSON.stringify(demoDb)));
+      if (!SCRIPT_URL) return Promise.reject(new Error('not-connected'));
+      return fetch(SCRIPT_URL + '?pin=' + encodeURIComponent(pin())).then(function (r) { return r.json(); }).then(function (d) {
+        if (!d.ok) throw new Error(d.error);
+        return d;
+      });
+    },
+    write: function (table, action, record) {
+      if (demo) { try { return Promise.resolve(demoWrite(table, action, record)); } catch (e) { return Promise.reject(e); } }
+      if (!SCRIPT_URL) return Promise.reject(new Error('Not connected to the sheet yet'));
+      return fetch(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ pin: pin(), table: table, action: action, record: record }) })
+        .then(function (r) { return r.json(); }).then(function (d) { if (!d.ok) throw new Error(d.error); return d.record || d; });
+    }
+  };
+
+  function refresh() {
+    return api.load().then(function (d) {
+      state.bills = d.bills; state.reminders = d.reminders; state.offline = false;
+      if (!demo) { try { localStorage.setItem(CACHE, JSON.stringify(d)); } catch (e) {} }
+      banner('');
+      render();
+    }).catch(function (e) {
+      if (e.message === 'bad pin') { localStorage.removeItem(PINKEY); return askPin('That PIN did not match. Try again.').then(refresh); }
+      var c = null; try { c = JSON.parse(localStorage.getItem(CACHE) || 'null'); } catch (x) {}
+      if (c) { state.bills = c.bills; state.reminders = c.reminders; }
+      state.offline = true;
+      banner(e.message === 'not-connected' ? 'Not connected to the sheet yet. Showing nothing until the script URL is set.' : e.message === 'Failed to fetch' ? 'Could not reach the sheet. Showing the last saved copy; changes will not be saved.' : 'The sheet answered with an error: ' + e.message + '. Showing the last saved copy.');
+      render();
+    });
+  }
+
+  /* ---------- helpers ---------- */
+  function banner(t) { var b = $('banner'); b.textContent = t; b.hidden = !t; }
+  var toastT;
+  function toast(msg, bad) { var t = $('toast'); t.textContent = msg; t.className = 'on' + (bad ? ' bad' : ''); clearTimeout(toastT); toastT = setTimeout(function () { t.className = ''; }, 3200); }
+  function dueDates() { var seen = {}; state.bills.forEach(function (b) { seen[b.payFor] = 1; }); return Object.keys(seen).sort(); }
+  function dayText(n) { return n > 1 ? n + ' days left' : n === 1 ? '1 day left' : n === 0 ? 'Due today' : 'Overdue by ' + (-n) + (n === -1 ? ' day' : ' days'); }
+  function rpCny(b) { return '¥' + Number(b.amount).toLocaleString('en-US') + ' at ' + Number(b.rate).toLocaleString('en-US'); }
+  function tick() { return '<span class="box"><svg viewBox="0 0 16 16"><path d="M3 8.5l3.2 3.2L13 4.8"/></svg></span>'; }
+  function askPin(msg) {
+    return new Promise(function (res) {
+      var d = $('dPin'); $('pErr').textContent = msg || ''; $('pIn').value = '';
+      $('fPin').onsubmit = function (e) { e.preventDefault(); var v = $('pIn').value.trim(); if (!v) { $('pErr').textContent = 'Enter the PIN.'; return; } localStorage.setItem(PINKEY, v); d.close(); res(); };
+      d.addEventListener('cancel', function (e) { e.preventDefault(); }, { once: true });
+      if (!d.open) d.showModal();
+    });
+  }
+  function busy(btn, on) { btn.disabled = on; }
+
+  /* ---------- render ---------- */
+  function render() {
+    renderSummary();
+    TABS.forEach(function (t) { var el = $('tab-' + t); el.setAttribute('aria-selected', String(state.tab === t)); el.tabIndex = state.tab === t ? 0 : -1; });
+    $('panel').setAttribute('aria-labelledby', 'tab-' + state.tab);
+    moveInd();
+    $('panel').innerHTML = state.tab === 'bills' ? billsHtml() : state.tab === 'sum' ? sumHtml() : remHtml();
+  }
+
+  function renderSummary() {
+    var t = totals(state.bills), bal = balances(state.bills), today = new Date(), h = '';
+    var done = state.bills.filter(function (b) { return b.paid; }).length, n = state.bills.length;
+    h += '<div class="figs"><div><small>Total spent</small><b data-v="' + t.total + '" data-k="t">' + fmtRp(t.total) + '</b></div><div><small>Each person\'s share</small><b data-v="' + t.perPerson + '" data-k="p">' + fmtRp(t.perPerson) + '</b></div>' +
+      (n ? '<div class="prog" role="img" aria-label="' + done + ' of ' + n + ' bills settled"><div class="track"><div class="fill" style="transform:scaleX(' + (done / n) + ')"></div></div><span>' + done + ' of ' + n + ' bills settled</span></div>' : '') + '</div>';
+    if (!state.bills.length) h += '<p class="empty" style="padding:0;text-align:left">Nothing logged yet. Add the first bill below.</p>';
+    else if (!bal.length) h += '<div class="square"><span class="stamp">Settled</span><span>Everyone is square.</span></div>';
+    else h += '<ul class="owes">' + bal.map(function (x) {
+      var s = dueStatus(state.bills, x.payFor, today);
+      return '<li><span>' + esc(x.from) + ' pays ' + esc(x.to) + '</span><b>' + fmtRp(x.amount) + '</b><span class="when' + (s.daysLeft < 0 ? ' late' : '') + '">By ' + esc(fmtDay(x.payFor)) + ', ' + dayText(s.daysLeft) + '</span><button type="button" class="link" data-due-detail="' + x.payFor + '">Details</button></li>';
+    }).join('') + '</ul>';
+    $('summary').innerHTML = h;
+    countUp();
+  }
+
+  function billsHtml() {
+    var cats = ['All'].concat(CATS.filter(function (c) { return state.bills.some(function (b) { return b.category === c; }); }));
+    state.bills.forEach(function (b) { if (cats.indexOf(b.category) < 0) cats.push(b.category); });
+    if (cats.indexOf(state.filter) < 0) state.filter = 'All';
+    var list = state.bills.filter(function (b) { return state.filter === 'All' || b.category === state.filter; });
+    var h = '<div class="bar"><div class="chips" role="group" aria-label="Filter by category">' + cats.map(function (c) { return '<button type="button" class="chip" data-filter="' + esc(c) + '" aria-pressed="' + (c === state.filter) + '">' + esc(unq(c)) + '</button>'; }).join('') + '</div>' +
+      '<button type="button" class="btn" id="addBill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add bill</button></div>';
+    if (!list.length) return h + '<p class="empty">No bills here yet.</p>';
+    return h + '<ul class="list">' + list.slice().reverse().map(function (b, i) {
+      return '<li class="row' + (b.paid ? ' done' : '') + '" style="--i:' + Math.min(i, 8) + '"><button type="button" class="main" data-edit="' + esc(b.id) + '"><span class="cat">' + esc(unq(b.category)) + '</span><span class="det">' + esc(unq(b.details) || unq(b.category)) + '</span><span class="meta"><span>' + esc(b.paidBy) + ' paid</span><span>Due ' + esc(fmtDay(b.payFor)) + '</span></span></button>' +
+        '<div class="amt"><b>' + fmtRp(b.total) + '</b>' + (b.currency === 'CNY' ? '<small>' + esc(rpCny(b)) + '</small>' : '') + '<small> Each ' + fmtRp(b.perPerson) + '</small></div>' +
+        '<label class="chk"><input type="checkbox" data-paid="' + esc(b.id) + '"' + (b.paid ? ' checked' : '') + '>' + tick() + '<span>Settled</span></label></li>';
+    }).join('') + '</ul>';
+  }
+
+  // Unpaid bills for one due date (or all), who advanced the money, and how the halves net out.
+  function detailHtml(date) {
+    var list = state.bills.filter(function (b) { return !b.paid && (date === 'all' || b.payFor === date); }).sort(function (a, b) { return a.payFor < b.payFor ? -1 : a.payFor > b.payFor ? 1 : 0; });
+    if (!list.length) return '<p class="empty">Nothing left to pay here.</p>';
+    var kr = 0, am = 0, nk = 0, na = 0;
+    var rows = list.map(function (b) {
+      if (b.paidBy === 'Ka Ros') { kr += b.perPerson; nk++; } else { am += b.perPerson; na++; }
+      var owes = b.paidBy === 'Ka Ros' ? 'Amel' : 'Ka Ros';
+      return '<tr><td>' + esc(unq(b.details) || unq(b.category)) + (date === 'all' ? '<br><span class="hint">Due ' + esc(fmtDay(b.payFor)) + '</span>' : '') + '</td><td>' + esc(b.paidBy) + '</td><td class="n">' + fmtRp(b.perPerson) + '</td><td>' + esc(owes) + '</td></tr>';
+    }).join('');
+    var net = Math.round((kr - am) * 100) / 100;
+    var res = net === 0 ? 'Nothing to pay, it cancels out' : (net > 0 ? 'Amel pays Ka Ros ' : 'Ka Ros pays Amel ') + fmtRp(Math.abs(net));
+    return '<div class="tw"><table><thead><tr><th>Bill</th><th>Paid by</th><th class="n">Each half</th><th>Owed by</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      '<div class="net"><div><span>Ka Ros advanced ' + nk + (nk === 1 ? ' bill' : ' bills') + ', Amel owes half</span><span>' + fmtRp(kr) + '</span></div>' +
+      '<div><span>Amel advanced ' + na + (na === 1 ? ' bill' : ' bills') + ', Ka Ros owes half</span><span>' + fmtRp(am) + '</span></div>' +
+      '<div class="total"><span>' + esc(res) + '</span><span></span></div></div>';
+  }
+  function openDetail(date) {
+    $('dDueT').textContent = date === 'all' ? 'Everything still to pay' : 'Still to pay by ' + fmtDay(date);
+    $('dDueBody').innerHTML = detailHtml(date);
+    $('dDue').showModal();
+  }
+
+  function sumHtml() {
+    if (!state.bills.length) return '<p class="empty">Add a bill and the summary shows up here.</p>';
+    var today = new Date(), g = grandBalance(state.bills), tt = totals(state.bills);
+    var head = g ? '<div class="pay">Still to pay in total<b>' + esc(g.from) + ' pays ' + esc(g.to) + ' ' + fmtRp(g.amount) + '</b><button type="button" class="link" data-due-detail="all">See which bills make this up</button></div>' : '<div class="pay ok">Still to pay in total<b>Nothing, everyone is square.</b></div>';
+    var rows = dueDates().map(function (k) {
+      var sub = state.bills.filter(function (b) { return b.payFor === k; });
+      if (!sub.length) return '';
+      var s = dueStatus(state.bills, k, today), o = s.outstanding[0];
+      return '<tr><td>' + esc(fmtDay(k)) + '</td><td class="n">' + fmtRp(totals(sub).total) + '</td><td>' + (o ? esc(o.from) + ' pays ' + esc(o.to) + '<br><b>' + fmtRp(o.amount) + '</b><br><button type="button" class="link" data-due-detail="' + k + '">Details</button>' : 'All paid') + '</td><td>' + (o ? '<span' + (s.daysLeft < 0 ? ' class="late"' : '') + '>' + dayText(s.daysLeft) + '</span>' : '') + '</td></tr>';
+    }).join('');
+    var cats = byCategory(state.bills).map(function (c) {
+      return '<tr><td>' + esc(unq(c.category)) + '</td><td class="n">' + c.count + '</td><td class="n">' + fmtRp(c.total) + '</td><td class="n">' + fmtRp(c.perPerson) + '</td></tr>';
+    }).join('');
+    return '<div class="sum">' + head +
+      '<h3>By payment date</h3><div class="tw"><table><thead><tr><th>Due date</th><th class="n">All bills</th><th>Still to pay</th><th>Time</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      '<h3>By category</h3><div class="tw"><table><thead><tr><th>Category</th><th class="n">Bills</th><th class="n">Total</th><th class="n">Each person</th></tr></thead><tbody>' + cats + '</tbody><tfoot><tr><td>All</td><td class="n">' + state.bills.length + '</td><td class="n">' + fmtRp(tt.total) + '</td><td class="n">' + fmtRp(tt.perPerson) + '</td></tr></tfoot></table></div></div>';
+  }
+
+  function remHtml() {
+    var today = new Date();
+    var auto = dueDates().map(function (k) {
+      var s = dueStatus(state.bills, k, today), has = state.bills.some(function (b) { return b.payFor === k; });
+      return '<li class="row' + (s.settled && has ? ' done' : '') + '"><div class="main" style="cursor:default"><span class="rem-title">Settle shared bills by ' + esc(fmtDay(k)) + '</span>' +
+        '<span class="meta"><span class="tag' + (s.daysLeft < 0 && !s.settled ? ' late' : '') + '">' + (s.settled && has ? 'All paid' : dayText(s.daysLeft)) + '</span></span>' +
+        (s.outstanding.length ? '<ul class="rem-lines">' + s.outstanding.map(function (o) { return '<li>' + esc(o.from) + ' pays ' + esc(o.to) + ' ' + fmtRp(o.amount) + '</li>'; }).join('') + '</ul>' : '') + '</div><span></span>' +
+        '<label class="chk" title="Ticks itself when every bill for this date is paid"><input type="checkbox" disabled' + (s.settled && has ? ' checked' : '') + '>' + tick() + '<span>Automatic</span></label></li>';
+    }).join('');
+    var mine = state.reminders.slice().sort(function (a, b) { return a.due < b.due ? -1 : 1; });
+    var t0 = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    var custom = mine.map(function (r) {
+      var late = !r.done && new Date(r.due + 'T00:00:00') < t0;
+      return '<li class="row' + (r.done ? ' done' : '') + '"><button type="button" class="main" data-redit="' + esc(r.id) + '"><span class="rem-title">' + esc(unq(r.title)) + '</span><span class="meta"><span class="tag' + (late ? ' late' : '') + '">' + (late ? 'Overdue, ' : 'Due ') + esc(r.due) + '</span>' + (r.note ? '<span>' + esc(unq(r.note)) + '</span>' : '') + '</span></button><span></span>' +
+        '<label class="chk"><input type="checkbox" data-rdone="' + esc(r.id) + '"' + (r.done ? ' checked' : '') + '>' + tick() + '<span>Done</span></label></li>';
+    }).join('');
+    return '<div class="bar"><span class="hint">Payment dates follow your bills by themselves.</span><button type="button" class="btn" id="addRem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add reminder</button></div><ul class="list">' + auto + custom + '</ul>';
+  }
+
+  /* ---------- bill dialog ---------- */
+  var editing = null;
+  function val(name) { var r = document.querySelector('input[name=' + name + ']:checked'); return r ? r.value : ''; }
+  function setRadio(name, v) { var r = document.querySelector('input[name=' + name + '][value="' + v + '"]'); if (r) r.checked = true; }
+  function preview() {
+    var cur = val('cur'), a = parseNum($('bAmt').value), r = cur === 'IDR' ? 1 : parseNum($('bRate').value);
+    $('rateField').hidden = cur === 'IDR';
+    $('prev').textContent = a > 0 && r > 0 ? '= ' + fmtRp(a * r) + ', each ' + fmtRp(Math.round(a * r) / 2) : 'Enter the amount to see the rupiah value.';
+  }
+  function lastDue() { var l = state.bills[state.bills.length - 1]; return l ? l.payFor : ''; }
+  function lastRate() { var c = state.bills.filter(function (b) { return b.currency === 'CNY'; }); return c.length ? c[c.length - 1].rate : ''; }
+  function openBill(id) {
+    editing = id ? state.bills.filter(function (b) { return b.id === id; })[0] : null;
+    var b = editing || { category: '', details: '', amount: '', currency: 'CNY', rate: lastRate(), paidBy: 'Amel', payFor: lastDue() };
+    $('dBillT').textContent = editing ? 'Edit bill' : 'Add bill';
+    $('bSave').textContent = editing ? 'Save changes' : 'Save bill';
+    $('bCats').innerHTML = CATS.map(function (c) { return '<button type="button" class="chip" data-cat="' + c + '">' + c + '</button>'; }).join('');
+    $('bCat').value = unq(b.category); $('bDet').value = unq(b.details); $('bAmt').value = b.amount; $('bRate').value = b.rate;
+    setRadio('cur', b.currency); setRadio('by', b.paidBy); $('bDue').value = b.payFor;
+    $('bDues').innerHTML = dueDates().map(function (d) { return '<button type="button" class="chip" data-due="' + d + '">' + esc(fmtDay(d)) + '</button>'; }).join('');
+    $('bErr').textContent = ''; $('bConfirm').hidden = true; $('bDel').hidden = !editing;
+    syncCatChips(); preview(); $('dBill').showModal();
+  }
+  function syncCatChips() { var v = $('bCat').value.trim(); Array.prototype.forEach.call($('bCats').children, function (c) { c.setAttribute('aria-pressed', String(c.dataset.cat === v)); }); }
+
+  $('bCats').addEventListener('click', function (e) { var c = e.target.closest('[data-cat]'); if (c) { $('bCat').value = c.dataset.cat; syncCatChips(); } });
+  $('bCat').addEventListener('input', syncCatChips);
+  $('bDues').addEventListener('click', function (e) { var c = e.target.closest('[data-due]'); if (c) $('bDue').value = c.dataset.due; });
+  ['bAmt', 'bRate'].forEach(function (id) { $(id).addEventListener('input', preview); });
+  $('bCur').addEventListener('change', preview);
+  $('fBill').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var rec = { category: $('bCat').value.trim(), details: $('bDet').value.trim(), amount: $('bAmt').value, currency: val('cur'), rate: $('bRate').value, paidBy: val('by'), payFor: $('bDue').value, paid: editing ? editing.paid : false };
+    if (!rec.category) { $('bErr').textContent = 'Pick or type a category.'; return; }
+    if (!rec.payFor) { $('bErr').textContent = 'Pick the due date.'; return; }
+    if (!(parseNum(rec.amount) > 0)) { $('bErr').textContent = 'Enter an amount greater than 0.'; return; }
+    if (rec.currency === 'CNY' && !(parseNum(rec.rate) > 0)) { $('bErr').textContent = 'Enter the exchange rate.'; return; }
+    if (editing) rec.id = editing.id;
+    var btn = $('bSave'); busy(btn, true); $('bErr').textContent = '';
+    api.write('bills', editing ? 'update' : 'add', rec).then(function () { $('dBill').close(); toast(editing ? 'Bill updated' : 'Bill added'); return refresh(); })
+      .catch(function (err) { $('bErr').textContent = err.message === 'Failed to fetch' ? 'Could not reach the sheet. Nothing was saved.' : err.message; }).then(function () { busy(btn, false); });
+  });
+  $('bDel').addEventListener('click', function () { $('bConfirm').hidden = false; $('bDelYes').focus(); });
+  $('bDelNo').addEventListener('click', function () { $('bConfirm').hidden = true; $('bDel').focus(); });
+  $('bDelYes').addEventListener('click', function () {
+    api.write('bills', 'delete', { id: editing.id }).then(function () { $('dBill').close(); toast('Bill deleted'); return refresh(); })
+      .catch(function (err) { $('bErr').textContent = err.message; });
+  });
+
+  /* ---------- reminder dialog ---------- */
+  var editingR = null;
+  function openRem(id) {
+    editingR = id ? state.reminders.filter(function (r) { return r.id === id; })[0] : null;
+    var r = editingR || { title: '', due: '', note: '' };
+    $('dRemT').textContent = editingR ? 'Edit reminder' : 'Add reminder';
+    $('mTitle').value = unq(r.title); $('mDue').value = r.due; $('mNote').value = unq(r.note);
+    $('mErr').textContent = ''; $('mConfirm').hidden = true; $('mDel').hidden = !editingR; $('dRem').showModal();
+  }
+  $('fRem').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var rec = { title: $('mTitle').value.trim(), due: $('mDue').value, note: $('mNote').value.trim(), done: editingR ? editingR.done : false };
+    if (!rec.title) { $('mErr').textContent = 'Give the reminder a title.'; return; }
+    if (!rec.due) { $('mErr').textContent = 'Pick a due date.'; return; }
+    if (editingR) rec.id = editingR.id;
+    api.write('reminders', editingR ? 'update' : 'add', rec).then(function () { $('dRem').close(); toast('Reminder saved'); return refresh(); })
+      .catch(function (err) { $('mErr').textContent = err.message; });
+  });
+  $('mDel').addEventListener('click', function () { $('mConfirm').hidden = false; $('mDelYes').focus(); });
+  $('mDelNo').addEventListener('click', function () { $('mConfirm').hidden = true; $('mDel').focus(); });
+  $('mDelYes').addEventListener('click', function () {
+    api.write('reminders', 'delete', { id: editingR.id }).then(function () { $('dRem').close(); toast('Reminder deleted'); return refresh(); })
+      .catch(function (err) { $('mErr').textContent = err.message; });
+  });
+
+  /* ---------- shared events ---------- */
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (t.closest('[data-close]')) { t.closest('dialog').close(); return; }
+    if (t.matches('dialog')) { t.close(); return; } // click on backdrop
+    var dd = t.closest('[data-due-detail]'); if (dd) return openDetail(dd.dataset.dueDetail);
+    var f = t.closest('[data-filter]'); if (f) { state.filter = f.dataset.filter; render(); return; }
+    if (t.closest('#addBill')) return openBill();
+    if (t.closest('#addRem')) return openRem();
+    var ed = t.closest('[data-edit]'); if (ed) return openBill(ed.dataset.edit);
+    var re = t.closest('[data-redit]'); if (re) return openRem(re.dataset.redit);
+  });
+  $('panel').addEventListener('change', function (e) {
+    var el = e.target, b, r;
+    if (el.dataset.paid) { b = state.bills.filter(function (x) { return x.id === el.dataset.paid; })[0]; if (el.checked) burst(el.parentNode.querySelector('.box')); api.write('bills', 'update', Object.assign({}, b, { paid: el.checked })).then(refresh).then(function () { if (el.checked && state.bills.length && !balances(state.bills).length) storm(); }).catch(function (err) { el.checked = !el.checked; toast(err.message === 'Failed to fetch' ? 'Could not reach the sheet. Nothing was saved.' : err.message, true); }); }
+    if (el.dataset.rdone) { r = state.reminders.filter(function (x) { return x.id === el.dataset.rdone; })[0]; api.write('reminders', 'update', Object.assign({}, r, { done: el.checked })).then(refresh).catch(function (err) { el.checked = !el.checked; toast(err.message, true); }); }
+  });
+  TABS.forEach(function (t) { $('tab-' + t).addEventListener('click', function () { state.tab = t; render(); }); });
+  $('tab-bills').parentNode.addEventListener('keydown', function (e) {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    state.tab = TABS[(TABS.indexOf(state.tab) + (e.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length]; render(); $('tab-' + state.tab).focus();
+  });
+
+  /* ---------- motion ---------- */
+  var calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var snowBox = $('snow'), prevFig = {};
+  function flake(extra, size, dur, delay) {
+    var el = document.createElement('i'), z = size || 3 + Math.random() * 6;
+    el.style.cssText = 'left:' + (Math.random() * 100) + '%;width:' + z + 'px;height:' + z + 'px;animation-duration:' + (dur || 12 + Math.random() * 16) + 's;animation-delay:' + (delay != null ? delay : -Math.random() * 20) + 's;--dx:' + ((Math.random() - .5) * 120) + 'px';
+    if (extra) el.className = extra;
+    snowBox.appendChild(el); return el;
+  }
+  function storm() { if (calm) return; for (var i = 0; i < 40; i++) { var f = flake('st', null, 5 + Math.random() * 4, Math.random() * 1.5); f.addEventListener('animationend', function () { this.remove(); }); } }
+  function burst(from) {
+    if (calm || !from) return;
+    var r = from.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    for (var i = 0; i < 14; i++) {
+      var p = document.createElement('span'); p.className = 'b';
+      p.style.cssText = 'left:' + cx + 'px;top:' + cy + 'px;--bx:' + ((Math.random() - .5) * 120) + 'px;--by:' + (-20 - Math.random() * 60) + 'px';
+      p.addEventListener('animationend', function () { this.remove(); }); document.body.appendChild(p);
+    }
+  }
+  function countUp() {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-v]'), function (el) {
+      var to = Number(el.dataset.v), k = el.dataset.k, from = prevFig[k] == null ? 0 : prevFig[k], t0 = performance.now();
+      prevFig[k] = to;
+      if (calm || from === to) return;
+      (function step(now) { var p = Math.min(1, (now - t0) / 700), e = 1 - Math.pow(1 - p, 3); el.textContent = fmtRp(from + (to - from) * e); if (p < 1) requestAnimationFrame(step); })(t0);
+    });
+  }
+  function moveInd() {
+    var t = $('tab-' + state.tab), i = $('ind');
+    if (t && t.offsetWidth) i.style.transform = 'translateX(' + t.offsetLeft + 'px) scaleX(' + (t.offsetWidth / 100) + ')';
+  }
+  function tripChip() {
+    var d0 = new Date(), today = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate()), n = Math.round((new Date('2026-12-01T00:00:00') - today) / 864e5), el = $('trip');
+    var t = n > 1 ? 'The trip starts in ' + n + ' days' : n === 1 ? 'The trip starts tomorrow' : n === 0 ? 'The trip starts today' : n >= -15 ? 'Trip day ' + (1 - n) + ' of 16' : '';
+    el.textContent = t; el.hidden = !t;
+  }
+  if (!calm) for (var q = 0; q < Math.min(44, Math.floor(innerWidth / 28)); q++) flake();
+  $('flakeBtn').addEventListener('click', function () { burst(this); storm(); });
+  window.addEventListener('resize', moveInd);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(moveInd);
+  tripChip();
+
+  /* ---------- boot ---------- */
+  if (demo) banner('Demo data, nothing is saved to the sheet.');
+  var go = function () { refresh(); };
+  if (!demo && SCRIPT_URL && !pin()) askPin().then(go); else go();
+
+  // Keep every device in step: re-read the sheet every 30 s and whenever the page comes back to the front.
+  function autoSync() {
+    if (document.hidden || demo || !SCRIPT_URL || !pin() || document.querySelector('dialog[open]')) return;
+    refresh();
+  }
+  setInterval(autoSync, 30000);
+  document.addEventListener('visibilitychange', autoSync);
+  window.addEventListener('focus', autoSync);
+  window.addEventListener('pageshow', autoSync);
+})();
+</script>
+<noscript><p style="padding:24px">This page needs JavaScript to load the shared bills.</p></noscript>
+</body>
+</html>
