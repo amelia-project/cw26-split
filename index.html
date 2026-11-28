@@ -240,6 +240,7 @@ input:hover,textarea:hover{border-color:var(--muted)}
     <button class="tab" role="tab" id="tab-rem" aria-controls="panel" aria-selected="false" tabindex="-1">Reminders</button>
   </div>
   <section id="panel" role="tabpanel" aria-labelledby="tab-bills"></section>
+  <p class="hint" id="ver" style="margin-top:var(--s4)"></p>
 </div>
 
 <dialog id="dBill" aria-labelledby="dBillT">
@@ -485,6 +486,7 @@ function parseNum(v) {
 
   function applyData(d) {
     server.bills = d.bills; server.reminders = d.reminders; state.ver = d.ver || 0; state.offline = false;
+    $('ver').textContent = 'Page build 6, sheet script ' + (demo ? 'demo' : state.ver ? 'v' + state.ver : 'older than v3');
     overlay();
     if (!demo) { try { store.set(CACHE, JSON.stringify(d)); } catch (e) {} }
     var warn = '';
