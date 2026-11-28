@@ -17,7 +17,7 @@
 :root{color-scheme:light;
 --snow:#F6F9FB;--ice:#E3EEF3;--paper:#FBFDFE;--ink:#1B2A29;--muted:#53686A;--line:#D2E0E6;
 --spruce:#1F4D3F;--spruce-soft:#DCEBE4;--on-spruce:#F5FAF7;--berry:#A02F45;--berry-soft:#F6E2E6;
---scrim:rgba(27,42,41,.5);--flake:#8DB9D2;--spruce-deep:#17392F;
+--viz-amel:#3A7FB0;--viz-ros:#C47A1C;--scrim:rgba(27,42,41,.5);--flake:#8DB9D2;--spruce-deep:#17392F;
 --font-head:"Young Serif",Georgia,"Times New Roman",serif;
 --font-body:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
 --ease:cubic-bezier(.2,.7,.2,1);--t-hover:120ms;--t-base:220ms;
@@ -130,11 +130,35 @@ dialog[open] form>*:nth-child(6){animation-delay:200ms}
 .hint{font-size:13px;color:var(--muted)}
 .link{background:none;border:0;padding:var(--s2) 0;min-height:44px;color:var(--spruce);font-weight:600;text-decoration:underline;text-underline-offset:3px}
 .link:hover{color:var(--berry)}
+.owes .link{justify-self:start}
 .pay .link{color:inherit;display:block}
 dialog.wide{max-width:680px}
 .net{display:grid;gap:var(--s1);margin-top:var(--s3);padding:var(--s3) var(--s4);border-radius:var(--r-sm);background:var(--spruce-soft);color:var(--spruce);font-variant-numeric:tabular-nums}
 .net div{display:flex;justify-content:space-between;gap:var(--s3)}
 .net .total{font-weight:700;font-size:18px;border-top:1px solid var(--line);padding-top:var(--s2);margin-top:var(--s1)}
+.chart{margin-bottom:var(--s6)}
+.chart h3{font-size:20px;margin:0 0 var(--s2)}
+.chart .cap{margin:0 0 var(--s3);color:var(--muted);font-size:14px}
+.bars{display:grid;gap:var(--s2)}
+.br{display:grid;grid-template-columns:minmax(72px,120px) minmax(0,1fr) auto;gap:var(--s3);align-items:center;min-height:44px;padding:0 var(--s2);border-radius:var(--r-sm);transition:background-color var(--t-hover)}
+.br:hover{background:var(--spruce-soft)}
+.bl{font-weight:600;overflow-wrap:anywhere}
+.bt{position:relative;display:flex;gap:2px;height:14px;background:var(--ice);border-radius:0 4px 4px 0}
+.bt i{display:block;height:100%;width:100%;transform-origin:left;transform:scaleX(var(--w));background:var(--spruce);border-radius:0 4px 4px 0;animation:grow 700ms var(--ease) both}
+.bt i.amel{background:var(--viz-amel)}
+.bt i.ros{background:var(--viz-ros)}
+.bt.st i{flex:0 0 calc(var(--w) * 100%);width:auto;transform:none}
+.bt.st i.o{background:var(--spruce-soft);box-shadow:inset 0 0 0 1px var(--spruce)}
+.mk{position:absolute;top:-4px;bottom:-4px;left:calc(var(--m) * 100%);width:2px;background:var(--ink)}
+.bv{text-align:right;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bv small{display:block;color:var(--muted);font-weight:400;font-size:13px}
+.key{display:flex;gap:var(--s4);margin:0 0 var(--s3);font-size:14px;color:var(--muted)}
+.key span{display:inline-flex;align-items:center;gap:var(--s2)}
+.key i{display:inline-block;width:14px;height:14px;border-radius:4px;background:var(--spruce)}
+.key i.o{background:var(--spruce-soft);box-shadow:inset 0 0 0 1px var(--spruce)}
+.grand{border-top:2px solid var(--spruce);padding-top:var(--s3)}
+#tip{position:fixed;z-index:11;max-width:260px;padding:var(--s2) var(--s3);background:var(--ink);color:var(--snow);border-radius:var(--r-sm);font-size:14px;pointer-events:none}
+@media (max-width:640px){.br{grid-template-columns:minmax(0,1fr) auto;row-gap:var(--s1);padding:var(--s2)}.bt{grid-column:1/-1;order:3}}
 .sum h3{font-size:20px;margin:var(--s6) 0 var(--s3)}
 .sum h3:first-child{margin-top:0}
 .pay{padding:var(--s4) var(--s5);border-radius:var(--r-md);background:var(--spruce-soft);color:var(--spruce);font-size:18px}
@@ -268,6 +292,7 @@ input:hover,textarea:hover{border-color:var(--muted)}
     <div class="actions"><button type="button" class="btn" data-close>Close</button></div>
   </form>
 </dialog>
+<div id="tip" role="tooltip" hidden></div>
 <div id="toast" role="status"></div>
 
 <script id="core">
@@ -321,6 +346,23 @@ function grandBalance(bills) {
   for (const x of balances(bills)) n += x.from === 'Ka Ros' ? x.amount : -x.amount;
   n = round2(n);
   return n === 0 ? null : n > 0 ? { from: 'Ka Ros', to: 'Amel', amount: n } : { from: 'Amel', to: 'Ka Ros', amount: -n };
+}
+
+// What each person advanced to the vendors (every bill, settled or not).
+function paidTotals(bills) {
+  const r = { Amel: 0, 'Ka Ros': 0 };
+  for (const b of bills) r[b.paidBy] = round2(r[b.paidBy] + b.total);
+  return r;
+}
+
+// Per due date: half-shares already settled vs still open, in date order.
+function byDue(bills) {
+  const m = {};
+  for (const b of bills) {
+    const d = m[b.payFor] || (m[b.payFor] = { payFor: b.payFor, settled: 0, open: 0 });
+    if (b.paid) d.settled = round2(d.settled + b.perPerson); else d.open = round2(d.open + b.perPerson);
+  }
+  return Object.keys(m).sort().map(k => m[k]);
 }
 
 // "1,250.5", "¥300", "Rp 1.500.000" -> number (NaN when unusable)
@@ -451,7 +493,7 @@ function parseNum(v) {
     else h += '<ul class="owes">' + bal.map(function (x) {
       var s = dueStatus(state.bills, x.payFor, today);
       return '<li><span>' + esc(x.from) + ' pays ' + esc(x.to) + '</span><b>' + fmtRp(x.amount) + '</b><span class="when' + (s.daysLeft < 0 ? ' late' : '') + '">By ' + esc(fmtDay(x.payFor)) + ', ' + dayText(s.daysLeft) + '</span><button type="button" class="link" data-due-detail="' + x.payFor + '">Details</button></li>';
-    }).join('') + '</ul>';
+    }).join('') + (bal.length > 1 ? (function () { var g = grandBalance(state.bills); return g ? '<li class="grand"><span>In total, ' + esc(g.from) + ' pays ' + esc(g.to) + '</span><b>' + fmtRp(g.amount) + '</b><button type="button" class="link" data-due-detail="all">Details</button></li>' : ''; })() : '') + '</ul>';
     $('summary').innerHTML = h;
     countUp();
   }
@@ -495,21 +537,25 @@ function parseNum(v) {
   }
 
   function sumHtml() {
-    if (!state.bills.length) return '<p class="empty">Add a bill and the summary shows up here.</p>';
-    var today = new Date(), g = grandBalance(state.bills), tt = totals(state.bills);
-    var head = g ? '<div class="pay">Still to pay in total<b>' + esc(g.from) + ' pays ' + esc(g.to) + ' ' + fmtRp(g.amount) + '</b><button type="button" class="link" data-due-detail="all">See which bills make this up</button></div>' : '<div class="pay ok">Still to pay in total<b>Nothing, everyone is square.</b></div>';
-    var rows = dueDates().map(function (k) {
-      var sub = state.bills.filter(function (b) { return b.payFor === k; });
-      if (!sub.length) return '';
-      var s = dueStatus(state.bills, k, today), o = s.outstanding[0];
-      return '<tr><td>' + esc(fmtDay(k)) + '</td><td class="n">' + fmtRp(totals(sub).total) + '</td><td>' + (o ? esc(o.from) + ' pays ' + esc(o.to) + '<br><b>' + fmtRp(o.amount) + '</b><br><button type="button" class="link" data-due-detail="' + k + '">Details</button>' : 'All paid') + '</td><td>' + (o ? '<span' + (s.daysLeft < 0 ? ' class="late"' : '') + '>' + dayText(s.daysLeft) + '</span>' : '') + '</td></tr>';
-    }).join('');
-    var cats = byCategory(state.bills).map(function (c) {
-      return '<tr><td>' + esc(unq(c.category)) + '</td><td class="n">' + c.count + '</td><td class="n">' + fmtRp(c.total) + '</td><td class="n">' + fmtRp(c.perPerson) + '</td></tr>';
-    }).join('');
-    return '<div class="sum">' + head +
-      '<h3>By payment date</h3><div class="tw"><table><thead><tr><th>Due date</th><th class="n">All bills</th><th>Still to pay</th><th>Time</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
-      '<h3>By category</h3><div class="tw"><table><thead><tr><th>Category</th><th class="n">Bills</th><th class="n">Total</th><th class="n">Each person</th></tr></thead><tbody>' + cats + '</tbody><tfoot><tr><td>All</td><td class="n">' + state.bills.length + '</td><td class="n">' + fmtRp(tt.total) + '</td><td class="n">' + fmtRp(tt.perPerson) + '</td></tr></tfoot></table></div></div>';
+    if (!state.bills.length) return '<p class="empty">Add a bill and the charts show up here.</p>';
+    var tt = totals(state.bills), cats = byCategory(state.bills), cmax = cats[0].total;
+    var c1 = '<section class="chart"><h3>Where the money went</h3><p class="cap">Total per category, and its share of everything spent.</p><div class="bars">' + cats.map(function (c) {
+      var name = unq(c.category);
+      return '<div class="br" tabindex="0" data-tip="' + esc(name) + ': ' + fmtRp(c.total) + ' over ' + c.count + (c.count === 1 ? ' bill' : ' bills') + ', ' + fmtRp(c.perPerson) + ' each person"><span class="bl">' + esc(name) + '</span><span class="bt"><i style="--w:' + (c.total / cmax) + '"></i></span><span class="bv">' + fmtRp(c.total) + '<small>' + Math.round(c.total / tt.total * 100) + '% of total</small></span></div>';
+    }).join('') + '</div></section>';
+
+    var pt = paidTotals(state.bills), half = tt.total / 2, pmax = Math.max(pt.Amel, pt['Ka Ros'], half) || 1;
+    var c2 = '<section class="chart"><h3>Who advanced the money</h3><p class="cap">The line is a fair half of everything: ' + fmtRp(half) + '.</p><div class="bars">' + ['Amel', 'Ka Ros'].map(function (p) {
+      var diff = pt[p] - half, note = diff === 0 ? 'exactly half' : fmtRp(Math.abs(diff)) + (diff > 0 ? ' above half' : ' below half');
+      return '<div class="br" tabindex="0" data-tip="' + p + ' advanced ' + fmtRp(pt[p]) + ' against a fair half of ' + fmtRp(half) + '"><span class="bl">' + p + '</span><span class="bt"><i class="' + (p === 'Amel' ? 'amel' : 'ros') + '" style="--w:' + (pt[p] / pmax) + '"></i><b class="mk" style="--m:' + (half / pmax) + '"></b></span><span class="bv">' + fmtRp(pt[p]) + '<small>' + note + '</small></span></div>';
+    }).join('') + '</div></section>';
+
+    var dues = byDue(state.bills), dmax = Math.max.apply(null, dues.map(function (d) { return d.settled + d.open; })) || 1;
+    var c3 = '<section class="chart"><h3>Half-shares by due date</h3><p class="cap">Each person\'s half of the bills that fall due on that day.</p><p class="key"><span><i></i>Settled</span><span><i class="o"></i>Still open</span></p><div class="bars">' + dues.map(function (d) {
+      var tot = d.settled + d.open;
+      return '<div class="br" tabindex="0" data-tip="' + fmtDay(d.payFor) + ': ' + fmtRp(d.settled) + ' settled, ' + fmtRp(d.open) + ' still open"><span class="bl">' + esc(fmtDay(d.payFor)) + '</span><span class="bt st"><i class="s" style="--w:' + (d.settled / dmax) + '"></i><i class="o" style="--w:' + (d.open / dmax) + '"></i></span><span class="bv">' + fmtRp(tot) + '<small>' + fmtRp(d.settled) + ' settled</small></span></div>';
+    }).join('') + '</div></section>';
+    return '<div class="sum">' + c1 + c2 + c3 + '</div>';
   }
 
   function remHtml() {
@@ -606,8 +652,18 @@ function parseNum(v) {
   });
 
   /* ---------- shared events ---------- */
+  var tip = $('tip');
+  function showTip(el) {
+    tip.textContent = el.dataset.tip; tip.hidden = false;
+    var r = el.getBoundingClientRect(), w = tip.offsetWidth;
+    tip.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
+    tip.style.top = Math.max(8, r.top - tip.offsetHeight - 8) + 'px';
+  }
+  ['mouseover', 'focusin'].forEach(function (ev) { document.addEventListener(ev, function (e) { var t = e.target.closest && e.target.closest('[data-tip]'); if (t) showTip(t); }); });
+  ['mouseout', 'focusout'].forEach(function (ev) { document.addEventListener(ev, function (e) { if (e.target.closest && e.target.closest('[data-tip]')) tip.hidden = true; }); });
   document.addEventListener('click', function (e) {
     var t = e.target;
+    var tp = t.closest('[data-tip]'); if (tp) showTip(tp); else tip.hidden = true;
     if (t.closest('[data-close]')) { t.closest('dialog').close(); return; }
     if (t.matches('dialog')) { t.close(); return; } // click on backdrop
     var dd = t.closest('[data-due-detail]'); if (dd) return openDetail(dd.dataset.dueDetail);
