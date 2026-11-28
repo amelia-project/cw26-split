@@ -59,7 +59,9 @@ button{cursor:pointer}
 /* summary: the one ice panel */
 .summary{background:var(--ice);border-radius:var(--r-md);padding:var(--s4);display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:var(--s4);align-items:start;position:relative}
 .figs{display:grid;grid-template-columns:1fr 1fr;gap:var(--s2) var(--s4)}
-.figs .prog{grid-column:1/-1}
+.figs .prog,.figs>div:first-child{grid-column:1/-1}
+button,input,label,a{touch-action:manipulation}
+.btn:disabled{opacity:.75;cursor:not-allowed;background:var(--spruce-soft);color:var(--spruce);border-color:var(--spruce-soft)}
 .figs small{display:block;color:var(--muted);font-size:13px}
 .figs b{font-family:var(--font-head);font-size:clamp(20px,3.2vw,26px);font-weight:400;font-variant-numeric:tabular-nums;color:var(--spruce)}
 .owes{list-style:none;margin:0;padding:0;display:grid;gap:var(--s2)}
@@ -252,8 +254,16 @@ input:hover,textarea:hover{border-color:var(--muted)}
       </fieldset>
     </div>
     <div class="field" id="rateField"><label for="bRate">Rate for this bill (Rp per ¥1)</label><input type="text" id="bRate" inputmode="decimal" autocomplete="off"></div>
+    <fieldset class="field"><legend>Split</legend>
+      <div class="pills" id="bSplit"><label class="pill"><input type="radio" name="split" value="equal" checked><span>Equal 50/50</span></label><label class="pill"><input type="radio" name="split" value="custom"><span>Custom</span></label></div>
+    </fieldset>
+    <div class="two" id="splitBox" hidden>
+      <div class="field"><label for="sAmel">Amel’s share <span id="sCur1"></span></label><input type="text" id="sAmel" inputmode="decimal" autocomplete="off"></div>
+      <div class="field"><label for="sRos">Ka Ros’s share <span id="sCur2"></span></label><input type="text" id="sRos" inputmode="decimal" autocomplete="off"></div>
+    </div>
     <div class="prev" id="prev" aria-live="polite"></div>
-    $1</legend>
+    <div class="two">
+      <fieldset class="field"><legend>Paid by</legend>
         <div class="pills"><label class="pill"><input type="radio" name="by" value="Amel" checked><span>Amel</span></label><label class="pill"><input type="radio" name="by" value="Ka Ros"><span>Ka Ros</span></label></div>
       </fieldset>
       <div class="field"><label for="bDue">Due date</label><input type="date" id="bDue" required></div>
@@ -350,6 +360,18 @@ function grandBalance(bills) {
   return n === 0 ? null : n > 0 ? { from: 'Ka Ros', to: 'Amel', amount: n } : { from: 'Amel', to: 'Ka Ros', amount: -n };
 }
 
+// What each person bears of one bill: the non-payer bears perPerson, the payer the rest.
+function shares(b) {
+  const other = b.perPerson, own = round2(b.total - b.perPerson);
+  return b.paidBy === 'Amel' ? { Amel: own, 'Ka Ros': other } : { Amel: other, 'Ka Ros': own };
+}
+
+function shareTotals(bills) {
+  const r = { Amel: 0, 'Ka Ros': 0 };
+  for (const b of bills) { const x = shares(b); r.Amel = round2(r.Amel + x.Amel); r['Ka Ros'] = round2(r['Ka Ros'] + x['Ka Ros']); }
+  return r;
+}
+
 // What each person advanced to the vendors (every bill, settled or not).
 function paidTotals(bills) {
   const r = { Amel: 0, 'Ka Ros': 0 };
@@ -413,7 +435,7 @@ function parseNum(v) {
   };
   var netErr = function (e) { return /Failed to fetch|Load failed|NetworkError|network connection/i.test(String(e && e.message)); };
   var newCid = function () { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); };
-  var dialogCid = '', remCid = '', savingR = false;
+  var dialogCid = '', remCid = '', savingR = false, wroteData = false;
   function demoWrite(table, action, rec) {
     var p, i;
     var list = demoDb[table];
@@ -424,7 +446,9 @@ function parseNum(v) {
       if (!(amount > 0)) throw new Error('Amount must be greater than 0');
       if (!(rate > 0)) throw new Error('Rate must be greater than 0');
       var total = Math.round(amount * rate);
-      p = Object.assign({}, rec, { amount: amount, rate: rate, total: total, perPerson: Math.round(total / 2) });
+      var owed = Math.round(total / 2);
+      if (rec.kaRosShare !== '' && rec.kaRosShare != null) owed = Math.round((rec.paidBy === 'Amel' ? Number(rec.kaRosShare) : amount - Number(rec.kaRosShare)) * rate);
+      p = Object.assign({}, rec, { amount: amount, rate: rate, total: total, perPerson: owed });
     } else p = Object.assign({}, rec);
     if (action === 'add') { p.id = 'x' + Math.random().toString(36).slice(2, 8); p.added = new Date().toISOString().slice(0, 10); list.push(p); }
     else { i = list.findIndex(function (x) { return x.id === rec.id; }); if (i < 0) throw new Error('not found'); list[i] = p; }
@@ -442,23 +466,27 @@ function parseNum(v) {
       });
     },
     write: function (table, action, record) {
+      wroteData = false;
       if (demo) { try { return Promise.resolve(demoWrite(table, action, record)); } catch (e) { return Promise.reject(e); } }
       if (!SCRIPT_URL) return Promise.reject(new Error('Not connected to the sheet yet'));
       return fetch(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ pin: pin(), table: table, action: action, record: record }) })
-        .then(function (r) { return r.json(); }).then(function (d) { if (!d.ok) throw new Error(d.error); return d.record || d; });
+        .then(function (r) { return r.json(); }).then(function (d) { if (!d.ok) throw new Error(d.error); if (d.bills) { applyData(d); wroteData = true; } return d.record || d; });
     }
   };
 
+  function applyData(d) {
+    state.bills = d.bills; state.reminders = d.reminders; state.ver = d.ver || 0; state.offline = false;
+    if (!demo) { try { store.set(CACHE, JSON.stringify(d)); } catch (e) {} }
+    var warn = '';
+    if (!demo && !(d.ver >= 4)) warn = 'The Google Sheet script is not the newest version. Custom splits and faster saving need it: paste the newest Code.gs and deploy a new version.';
+    else if (d.skipped && d.skipped.length) warn = d.skipped.length + (d.skipped.length === 1 ? ' row' : ' rows') + ' in the sheet were ignored (' + d.skipped.slice(0, 4).map(function (x) { return x.table + ' row ' + x.row + ': ' + x.why; }).join('; ') + '). Fix them in the sheet.';
+    banner(warn);
+    render();
+  }
+  function afterWrite() { return wroteData ? null : refresh(); }
+
   function refresh() {
-    return api.load().then(function (d) {
-      state.bills = d.bills; state.reminders = d.reminders; state.ver = d.ver || 0; state.offline = false;
-      if (!demo) { try { store.set(CACHE, JSON.stringify(d)); } catch (e) {} }
-      var warn = '';
-      if (!demo && !(d.ver >= 3)) warn = 'The Google Sheet script is an older version. Paste the newest Code.gs and deploy a new version, otherwise saving can fail.';
-      else if (d.skipped && d.skipped.length) warn = d.skipped.length + (d.skipped.length === 1 ? ' row' : ' rows') + ' in the sheet were ignored (' + d.skipped.slice(0, 4).map(function (x) { return x.table + ' row ' + x.row + ': ' + x.why; }).join('; ') + '). Fix them in the sheet.';
-      banner(warn);
-      render();
-    }).catch(function (e) {
+    return api.load().then(applyData).catch(function (e) {
       if (e.message === 'bad pin') { store.del(PINKEY); return askPin('That PIN did not match. Try again.').then(refresh); }
       var c = null; try { c = JSON.parse(store.get(CACHE) || 'null'); } catch (x) {}
       if (c) { state.bills = c.bills; state.reminders = c.reminders; }
@@ -475,6 +503,11 @@ function parseNum(v) {
   function dueDates() { var seen = {}; state.bills.forEach(function (b) { seen[b.payFor] = 1; }); return Object.keys(seen).sort(); }
   function dayText(n) { return n > 1 ? n + ' days left' : n === 1 ? '1 day left' : n === 0 ? 'Due today' : 'Overdue by ' + (-n) + (n === -1 ? ' day' : ' days'); }
   function rpCny(b) { return '¥' + Number(b.amount).toLocaleString('en-US') + ' at ' + Number(b.rate).toLocaleString('en-US'); }
+  function splitText(b) {
+    if (b.kaRosShare === null || b.kaRosShare === undefined || b.kaRosShare === '') return '';
+    var sym = b.currency === 'IDR' ? 'Rp ' : '¥', k = Number(b.kaRosShare), a = Math.round((Number(b.amount) - k) * 100) / 100;
+    return '<span>Split: Amel ' + sym + a.toLocaleString('en-US') + ', Ka Ros ' + sym + k.toLocaleString('en-US') + '</span>';
+  }
   function tick() { return '<span class="box"><svg viewBox="0 0 16 16"><path d="M3 8.5l3.2 3.2L13 4.8"/></svg></span>'; }
   function askPin(msg) {
     return new Promise(function (res) {
@@ -498,7 +531,8 @@ function parseNum(v) {
   function renderSummary() {
     var t = totals(state.bills), bal = balances(state.bills), today = new Date(), h = '';
     var done = state.bills.filter(function (b) { return b.paid; }).length, n = state.bills.length;
-    h += '<div class="figs"><div><small>Total spent</small><b data-v="' + t.total + '" data-k="t">' + fmtRp(t.total) + '</b></div><div><small>Each person\'s share</small><b data-v="' + t.perPerson + '" data-k="p">' + fmtRp(t.perPerson) + '</b></div>' +
+    var sh = shareTotals(state.bills);
+    h += '<div class="figs"><div><small>Total spent</small><b data-v="' + t.total + '" data-k="t">' + fmtRp(t.total) + '</b></div><div><small>Amel\'s share</small><b data-v="' + sh.Amel + '" data-k="a">' + fmtRp(sh.Amel) + '</b></div><div><small>Ka Ros\'s share</small><b data-v="' + sh['Ka Ros'] + '" data-k="r">' + fmtRp(sh['Ka Ros']) + '</b></div>' +
       (n ? '<div class="prog" role="img" aria-label="' + done + ' of ' + n + ' bills settled"><div class="track"><div class="fill" style="transform:scaleX(' + (done / n) + ')"></div></div><span>' + done + ' of ' + n + ' bills settled</span></div>' : '') + '</div>';
     if (!state.bills.length) h += '<p class="empty" style="padding:0;text-align:left">Nothing logged yet. Add the first bill below.</p>';
     else if (!bal.length) h += '<div class="square"><span class="stamp">Settled</span><span>Everyone is square.</span></div>';
@@ -519,8 +553,8 @@ function parseNum(v) {
       '<button type="button" class="btn" id="addBill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add bill</button></div>';
     if (!list.length) return h + '<p class="empty">No bills here yet.</p>';
     return h + '<ul class="list">' + list.slice().reverse().map(function (b, i) {
-      return '<li class="row' + (b.paid ? ' done' : '') + '" style="--i:' + Math.min(i, 8) + '"><button type="button" class="main" data-edit="' + esc(b.id) + '"><span class="det">' + esc(unq(b.details) || unq(b.category)) + '</span><span class="meta"><span class="cat">' + esc(unq(b.category)) + '</span><span>' + esc(b.paidBy) + ' paid</span><span>Due ' + esc(fmtDay(b.payFor)) + '</span></span></button>' +
-        '<div class="amt"><b>' + fmtRp(b.total) + '</b>' + '<small>' + (b.currency === 'CNY' ? esc(rpCny(b)) + ', ' : '') + 'each ' + fmtRp(b.perPerson) + '</small></div>' +
+      return '<li class="row' + (b.paid ? ' done' : '') + '" style="--i:' + Math.min(i, 8) + '"><button type="button" class="main" data-edit="' + esc(b.id) + '"><span class="det">' + esc(unq(b.details) || unq(b.category)) + '</span><span class="meta"><span class="cat">' + esc(unq(b.category)) + '</span><span>' + esc(b.paidBy) + ' paid</span><span>Due ' + esc(fmtDay(b.payFor)) + '</span>' + splitText(b) + '</span></button>' +
+        '<div class="amt"><b>' + fmtRp(b.total) + '</b>' + '<small>' + (b.currency === 'CNY' ? esc(rpCny(b)) + ', ' : '') + (b.paidBy === 'Amel' ? 'Ka Ros' : 'Amel') + ' owes ' + fmtRp(b.perPerson) + '</small></div>' +
         '<label class="chk"><input type="checkbox" data-paid="' + esc(b.id) + '"' + (b.paid ? ' checked' : '') + '>' + tick() + '<span>Settled</span></label></li>';
     }).join('') + '</ul>';
   }
@@ -537,9 +571,9 @@ function parseNum(v) {
     }).join('');
     var net = Math.round((kr - am) * 100) / 100;
     var res = net === 0 ? 'Nothing to pay, it cancels out' : (net > 0 ? 'Amel pays Ka Ros ' : 'Ka Ros pays Amel ') + fmtRp(Math.abs(net));
-    return '<div class="tw"><table><thead><tr><th>Bill</th><th>Paid by</th><th class="n">Each half</th><th>Owed by</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
-      '<div class="net"><div><span>Ka Ros advanced ' + nk + (nk === 1 ? ' bill' : ' bills') + ', Amel owes half</span><span>' + fmtRp(kr) + '</span></div>' +
-      '<div><span>Amel advanced ' + na + (na === 1 ? ' bill' : ' bills') + ', Ka Ros owes half</span><span>' + fmtRp(am) + '</span></div>' +
+    return '<div class="tw"><table><thead><tr><th>Bill</th><th>Paid by</th><th class="n">Owed</th><th>Owed by</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      '<div class="net"><div><span>Ka Ros advanced ' + nk + (nk === 1 ? ' bill' : ' bills') + ', Amel owes</span><span>' + fmtRp(kr) + '</span></div>' +
+      '<div><span>Amel advanced ' + na + (na === 1 ? ' bill' : ' bills') + ', Ka Ros owes</span><span>' + fmtRp(am) + '</span></div>' +
       '<div class="total"><span>' + esc(res) + '</span><span></span></div></div>';
   }
   function openDetail(date) {
@@ -553,17 +587,17 @@ function parseNum(v) {
     var tt = totals(state.bills), cats = byCategory(state.bills), cmax = cats[0].total;
     var c1 = '<section class="chart"><h3>Where the money went</h3><p class="cap">Total per category, and its share of everything spent.</p><div class="bars">' + cats.map(function (c) {
       var name = unq(c.category);
-      return '<div class="br" tabindex="0" data-tip="' + esc(name) + ': ' + fmtRp(c.total) + ' over ' + c.count + (c.count === 1 ? ' bill' : ' bills') + ', ' + fmtRp(c.perPerson) + ' each person"><span class="bl">' + esc(name) + '</span><span class="bt"><i style="--w:' + (c.total / cmax) + '"></i></span><span class="bv">' + fmtRp(c.total) + '<small>' + Math.round(c.total / tt.total * 100) + '% of total</small></span></div>';
+      return '<div class="br" tabindex="0" data-tip="' + esc(name) + ': ' + fmtRp(c.total) + ' over ' + c.count + (c.count === 1 ? ' bill' : ' bills') + '"><span class="bl">' + esc(name) + '</span><span class="bt"><i style="--w:' + (c.total / cmax) + '"></i></span><span class="bv">' + fmtRp(c.total) + '<small>' + Math.round(c.total / tt.total * 100) + '% of total</small></span></div>';
     }).join('') + '</div></section>';
 
-    var pt = paidTotals(state.bills), half = tt.total / 2, pmax = Math.max(pt.Amel, pt['Ka Ros'], half) || 1;
-    var c2 = '<section class="chart"><h3>Who advanced the money</h3><p class="cap">The line is a fair half of everything: ' + fmtRp(half) + '.</p><div class="bars">' + ['Amel', 'Ka Ros'].map(function (p) {
-      var diff = pt[p] - half, note = diff === 0 ? 'exactly half' : fmtRp(Math.abs(diff)) + (diff > 0 ? ' above half' : ' below half');
-      return '<div class="br" tabindex="0" data-tip="' + p + ' advanced ' + fmtRp(pt[p]) + ' against a fair half of ' + fmtRp(half) + '"><span class="bl">' + p + '</span><span class="bt"><i class="' + (p === 'Amel' ? 'amel' : 'ros') + '" style="--w:' + (pt[p] / pmax) + '"></i><b class="mk" style="--m:' + (half / pmax) + '"></b></span><span class="bv">' + fmtRp(pt[p]) + '<small>' + note + '</small></span></div>';
+    var pt = paidTotals(state.bills), st = shareTotals(state.bills), pmax = Math.max(pt.Amel, pt['Ka Ros'], st.Amel, st['Ka Ros']) || 1;
+    var c2 = '<section class="chart"><h3>Who advanced the money</h3><p class="cap">The line marks each person\'s own share of everything.</p><div class="bars">' + ['Amel', 'Ka Ros'].map(function (p) {
+      var diff = pt[p] - st[p], note = diff === 0 ? 'exactly their share' : fmtRp(Math.abs(diff)) + (diff > 0 ? ' above their share' : ' below their share');
+      return '<div class="br" tabindex="0" data-tip="' + p + ' advanced ' + fmtRp(pt[p]) + ' against a share of ' + fmtRp(st[p]) + '"><span class="bl">' + p + '</span><span class="bt"><i class="' + (p === 'Amel' ? 'amel' : 'ros') + '" style="--w:' + (pt[p] / pmax) + '"></i><b class="mk" style="--m:' + (st[p] / pmax) + '"></b></span><span class="bv">' + fmtRp(pt[p]) + '<small>' + note + '</small></span></div>';
     }).join('') + '</div></section>';
 
     var dues = byDue(state.bills), dmax = Math.max.apply(null, dues.map(function (d) { return d.settled + d.open; })) || 1;
-    var c3 = '<section class="chart"><h3>Half-shares by due date</h3><p class="cap">Each person\'s half of the bills that fall due on that day.</p><p class="key"><span><i></i>Settled</span><span><i class="o"></i>Still open</span></p><div class="bars">' + dues.map(function (d) {
+    var c3 = '<section class="chart"><h3>Amount to settle by due date</h3><p class="cap">What the other person owes for the bills that fall due that day.</p><p class="key"><span><i></i>Settled</span><span><i class="o"></i>Still open</span></p><div class="bars">' + dues.map(function (d) {
       var tot = d.settled + d.open;
       return '<div class="br" tabindex="0" data-tip="' + fmtDay(d.payFor) + ': ' + fmtRp(d.settled) + ' settled, ' + fmtRp(d.open) + ' still open"><span class="bl">' + esc(fmtDay(d.payFor)) + '</span><span class="bt st"><i class="s" style="--w:' + (d.settled / dmax) + '"></i><i class="o" style="--w:' + (d.open / dmax) + '"></i></span><span class="bv">' + fmtRp(tot) + '<small>' + fmtRp(d.settled) + ' settled</small></span></div>';
     }).join('') + '</div></section>';
@@ -593,10 +627,28 @@ function parseNum(v) {
   var editing = null;
   function val(name) { var r = document.querySelector('input[name=' + name + ']:checked'); return r ? r.value : ''; }
   function setRadio(name, v) { var r = document.querySelector('input[name=' + name + '][value="' + v + '"]'); if (r) r.checked = true; }
+  function curSym() { return val('cur') === 'IDR' ? 'Rp' : '¥'; }
+  function isCustom() { return val('split') === 'custom'; }
+  function fmtShare(n) { return String(Math.round(n * 100) / 100); }
+  function syncSplit(from) {
+    var custom = isCustom(), a = parseNum($('bAmt').value);
+    $('splitBox').hidden = !custom;
+    $('sCur1').textContent = $('sCur2').textContent = '(' + curSym() + ')';
+    if (!custom || !(a > 0)) return;
+    var sa = parseNum($('sAmel').value), sr = parseNum($('sRos').value);
+    if (from === 'amel' && isFinite(sa)) $('sRos').value = fmtShare(a - sa);
+    else if (from === 'ros' && isFinite(sr)) $('sAmel').value = fmtShare(a - sr);
+    else if (from === 'amt' && isFinite(sa) && sa >= 0 && sa <= a) $('sRos').value = fmtShare(a - sa);
+    else if (from === 'toggle' && isFinite(sa) && isFinite(sr)) return;
+    else if (from === 'toggle' || from === 'amt') { $('sAmel').value = fmtShare(a / 2); $('sRos').value = fmtShare(a / 2); }
+  }
   function preview() {
     var cur = val('cur'), a = parseNum($('bAmt').value), r = cur === 'IDR' ? 1 : parseNum($('bRate').value);
     $('rateField').hidden = cur === 'IDR';
-    $('prev').textContent = a > 0 && r > 0 ? '= ' + fmtRp(a * r) + ', each ' + fmtRp(Math.round(a * r) / 2) : 'Enter the amount to see the rupiah value.';
+    if (!(a > 0 && r > 0)) { $('prev').textContent = 'Enter the amount to see the rupiah value.'; return; }
+    var total = Math.round(a * r), payer = val('by'), owed = Math.round(total / 2);
+    if (isCustom()) { var sr = parseNum($('sRos').value); if (isFinite(sr)) owed = Math.round((payer === 'Amel' ? sr : a - sr) * r); }
+    $('prev').textContent = '= ' + fmtRp(total) + ', ' + (payer === 'Amel' ? 'Ka Ros' : 'Amel') + ' owes ' + fmtRp(owed);
   }
   function lastDue() { var l = state.bills[state.bills.length - 1]; return l ? l.payFor : ''; }
   function lastRate() { var c = state.bills.filter(function (b) { return b.currency === 'CNY'; }); return c.length ? c[c.length - 1].rate : ''; }
@@ -608,6 +660,10 @@ function parseNum(v) {
     $('bCats').innerHTML = CATS.map(function (c) { return '<button type="button" class="chip" data-cat="' + c + '">' + c + '</button>'; }).join('');
     $('bCat').value = unq(b.category); $('bDet').value = unq(b.details); $('bAmt').value = b.amount; $('bRate').value = b.rate;
     setRadio('cur', b.currency); setRadio('by', b.paidBy); $('bDue').value = b.payFor;
+    var custom = b.kaRosShare !== undefined && b.kaRosShare !== null && b.kaRosShare !== '';
+    setRadio('split', custom ? 'custom' : 'equal');
+    $('sRos').value = custom ? fmtShare(Number(b.kaRosShare)) : ''; $('sAmel').value = custom ? fmtShare(Number(b.amount) - Number(b.kaRosShare)) : '';
+    syncSplit('');
     $('bDues').innerHTML = dueDates().map(function (d) { return '<button type="button" class="chip" data-due="' + d + '">' + esc(fmtDay(d)) + '</button>'; }).join('');
     $('bErr').textContent = ''; $('bConfirm').hidden = true; $('bDel').hidden = !editing; dialogCid = editing ? '' : newCid();
     syncCatChips(); preview(); $('dBill').showModal();
@@ -618,7 +674,12 @@ function parseNum(v) {
   $('bCat').addEventListener('input', syncCatChips);
   $('bDues').addEventListener('click', function (e) { var c = e.target.closest('[data-due]'); if (c) $('bDue').value = c.dataset.due; });
   ['bAmt', 'bRate'].forEach(function (id) { $(id).addEventListener('input', preview); });
-  $('bCur').addEventListener('change', preview);
+  $('bCur').addEventListener('change', function () { syncSplit(''); preview(); });
+  $('bAmt').addEventListener('input', function () { syncSplit('amt'); preview(); });
+  $('sAmel').addEventListener('input', function () { syncSplit('amel'); preview(); });
+  $('sRos').addEventListener('input', function () { syncSplit('ros'); preview(); });
+  $('bSplit').addEventListener('change', function () { syncSplit('toggle'); preview(); });
+  Array.prototype.forEach.call(document.querySelectorAll('input[name=by]'), function (r) { r.addEventListener('change', preview); });
   $('fBill').addEventListener('submit', function (e) {
     e.preventDefault();
     var rec = { category: $('bCat').value.trim(), details: $('bDet').value.trim(), amount: $('bAmt').value, currency: val('cur'), rate: $('bRate').value, paidBy: val('by'), payFor: $('bDue').value, paid: editing ? editing.paid : false };
@@ -630,22 +691,29 @@ function parseNum(v) {
       if (!(rt > 0)) { $('bErr').textContent = 'Enter the exchange rate.'; return; }
       if (rt < 500 || rt > 10000) { $('bErr').textContent = 'The rate looks wrong. Rp per 1 yuan is usually around 2,000 to 2,500.'; return; }
     }
+    rec.kaRosShare = '';
+    if (isCustom()) {
+      var sr2 = parseNum($('sRos').value), a2 = parseNum(rec.amount);
+      if (!isFinite(sr2) || sr2 < 0 || sr2 > a2 + 0.0001) { $('bErr').textContent = 'The shares must be between 0 and the amount.'; return; }
+      if (!demo && !(state.ver >= 4)) { $('bErr').textContent = 'Custom split needs the newest Google Sheet script (Code.gs v4). Deploy it first, otherwise the split would be ignored.'; return; }
+      rec.kaRosShare = sr2;
+    }
     if (editing) { rec.id = editing.id; rec.sig = editing.sig; } else rec.cid = dialogCid;
-    var btn = $('bSave'); busy(btn, true); $('bErr').textContent = '';
+    var btn = $('bSave'), label = btn.textContent; busy(btn, true); btn.textContent = 'Saving…'; $('bErr').textContent = '';
     api.write('bills', editing ? 'update' : 'add', rec).then(function (saved) {
-      return refresh().then(function () {
+      return (wroteData ? Promise.resolve() : refresh()).then(function () {
         if (!demo && saved && saved.id && !state.bills.some(function (b) { return b.id === saved.id; })) throw new Error('The sheet did not confirm this bill. Check the sheet before entering it again.');
         $('dBill').close(); toast(editing ? 'Bill updated' : 'Bill added');
       });
     }).catch(function (err) {
       $('bErr').textContent = netErr(err) ? 'Could not reach the sheet. Nothing was confirmed, tap Save again to retry.' : err.message;
       if (/changed by someone/.test(err.message)) refresh();
-    }).then(function () { busy(btn, false); });
+    }).then(function () { busy(btn, false); btn.textContent = label; });
   });
   $('bDel').addEventListener('click', function () { $('bConfirm').hidden = false; $('bDelYes').focus(); });
   $('bDelNo').addEventListener('click', function () { $('bConfirm').hidden = true; $('bDel').focus(); });
   $('bDelYes').addEventListener('click', function () {
-    api.write('bills', 'delete', { id: editing.id }).then(function () { $('dBill').close(); toast('Bill deleted'); return refresh(); })
+    api.write('bills', 'delete', { id: editing.id }).then(function () { $('dBill').close(); toast('Bill deleted'); return afterWrite(); })
       .catch(function (err) { $('bErr').textContent = err.message; });
   });
 
@@ -666,7 +734,7 @@ function parseNum(v) {
     if (editingR) rec.id = editingR.id; else rec.cid = remCid;
     if (savingR) return; savingR = true;
     api.write('reminders', editingR ? 'update' : 'add', rec).then(function (saved) {
-      return refresh().then(function () {
+      return (wroteData ? Promise.resolve() : refresh()).then(function () {
         if (!demo && saved && saved.id && !state.reminders.some(function (r) { return r.id === saved.id; })) throw new Error('The sheet did not confirm this reminder. Check the sheet before entering it again.');
         $('dRem').close(); toast('Reminder saved');
       });
@@ -675,7 +743,7 @@ function parseNum(v) {
   $('mDel').addEventListener('click', function () { $('mConfirm').hidden = false; $('mDelYes').focus(); });
   $('mDelNo').addEventListener('click', function () { $('mConfirm').hidden = true; $('mDel').focus(); });
   $('mDelYes').addEventListener('click', function () {
-    api.write('reminders', 'delete', { id: editingR.id }).then(function () { $('dRem').close(); toast('Reminder deleted'); return refresh(); })
+    api.write('reminders', 'delete', { id: editingR.id }).then(function () { $('dRem').close(); toast('Reminder deleted'); return afterWrite(); })
       .catch(function (err) { $('mErr').textContent = err.message; });
   });
 
@@ -703,8 +771,8 @@ function parseNum(v) {
   });
   $('panel').addEventListener('change', function (e) {
     var el = e.target, b, r;
-    if (el.dataset.paid) { b = state.bills.filter(function (x) { return x.id === el.dataset.paid; })[0]; if (el.checked) burst(el.parentNode.querySelector('.box')); (state.ver >= 3 ? api.write('bills', 'patch', { id: b.id, paid: el.checked }) : api.write('bills', 'update', Object.assign({}, b, { paid: el.checked }))).then(refresh).then(function () { if (el.checked && state.bills.length && !balances(state.bills).length) storm(); }).catch(function (err) { el.checked = !el.checked; toast(netErr(err) ? 'Could not reach the sheet. Nothing was saved.' : err.message, true); refresh(); }); }
-    if (el.dataset.rdone) { r = state.reminders.filter(function (x) { return x.id === el.dataset.rdone; })[0]; (state.ver >= 3 ? api.write('reminders', 'patch', { id: r.id, done: el.checked }) : api.write('reminders', 'update', Object.assign({}, r, { done: el.checked }))).then(refresh).catch(function (err) { el.checked = !el.checked; toast(netErr(err) ? 'Could not reach the sheet. Nothing was saved.' : err.message, true); refresh(); }); }
+    if (el.dataset.paid) { b = state.bills.filter(function (x) { return x.id === el.dataset.paid; })[0]; if (el.checked) burst(el.parentNode.querySelector('.box')); (state.ver >= 3 ? api.write('bills', 'patch', { id: b.id, paid: el.checked }) : api.write('bills', 'update', Object.assign({}, b, { paid: el.checked }))).then(afterWrite).then(function () { if (el.checked && state.bills.length && !balances(state.bills).length) storm(); }).catch(function (err) { el.checked = !el.checked; toast(netErr(err) ? 'Could not reach the sheet. Nothing was saved.' : err.message, true); refresh(); }); }
+    if (el.dataset.rdone) { r = state.reminders.filter(function (x) { return x.id === el.dataset.rdone; })[0]; (state.ver >= 3 ? api.write('reminders', 'patch', { id: r.id, done: el.checked }) : api.write('reminders', 'update', Object.assign({}, r, { done: el.checked }))).then(afterWrite).catch(function (err) { el.checked = !el.checked; toast(netErr(err) ? 'Could not reach the sheet. Nothing was saved.' : err.message, true); refresh(); }); }
   });
   TABS.forEach(function (t) { $('tab-' + t).addEventListener('click', function () { state.tab = t; render(); }); });
   $('tab-bills').parentNode.addEventListener('keydown', function (e) {
