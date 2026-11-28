@@ -350,6 +350,13 @@ function parseNum(v) {
     HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
     HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); };
   }
+  // localStorage can be blocked (data: URLs, private modes, some in-app viewers): fall back to memory for this visit.
+  var mem = {};
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return k in mem ? mem[k] : null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) { mem[k] = String(v); } },
+    del: function (k) { try { localStorage.removeItem(k); } catch (e) { delete mem[k]; } }
+  };
   window.addEventListener('error', function (e) { var b = document.getElementById('banner'); if (b) { b.textContent = 'Something went wrong on this page: ' + e.message; b.hidden = false; } });
 
   /* ---------- data layer ---------- */
@@ -373,7 +380,7 @@ function parseNum(v) {
     return p;
   }
 
-  var pin = function () { return localStorage.getItem(PINKEY) || ''; };
+  var pin = function () { return store.get(PINKEY) || ''; };
   var api = {
     load: function () {
       if (demo) return Promise.resolve(JSON.parse(JSON.stringify(demoDb)));
@@ -394,12 +401,12 @@ function parseNum(v) {
   function refresh() {
     return api.load().then(function (d) {
       state.bills = d.bills; state.reminders = d.reminders; state.offline = false;
-      if (!demo) { try { localStorage.setItem(CACHE, JSON.stringify(d)); } catch (e) {} }
+      if (!demo) { try { store.set(CACHE, JSON.stringify(d)); } catch (e) {} }
       banner('');
       render();
     }).catch(function (e) {
-      if (e.message === 'bad pin') { localStorage.removeItem(PINKEY); return askPin('That PIN did not match. Try again.').then(refresh); }
-      var c = null; try { c = JSON.parse(localStorage.getItem(CACHE) || 'null'); } catch (x) {}
+      if (e.message === 'bad pin') { store.del(PINKEY); return askPin('That PIN did not match. Try again.').then(refresh); }
+      var c = null; try { c = JSON.parse(store.get(CACHE) || 'null'); } catch (x) {}
       if (c) { state.bills = c.bills; state.reminders = c.reminders; }
       state.offline = true;
       banner(e.message === 'not-connected' ? 'Not connected to the sheet yet. Showing nothing until the script URL is set.' : e.message === 'Failed to fetch' ? 'Could not reach the sheet. Showing the last saved copy; changes will not be saved.' : 'The sheet answered with an error: ' + e.message + '. Showing the last saved copy.');
@@ -418,7 +425,7 @@ function parseNum(v) {
   function askPin(msg) {
     return new Promise(function (res) {
       var d = $('dPin'); $('pErr').textContent = msg || ''; $('pIn').value = '';
-      $('fPin').onsubmit = function (e) { e.preventDefault(); var v = $('pIn').value.trim(); if (!v) { $('pErr').textContent = 'Enter the PIN.'; return; } localStorage.setItem(PINKEY, v); d.close(); res(); };
+      $('fPin').onsubmit = function (e) { e.preventDefault(); var v = $('pIn').value.trim(); if (!v) { $('pErr').textContent = 'Enter the PIN.'; return; } store.set(PINKEY, v); d.close(); res(); };
       d.addEventListener('cancel', function (e) { e.preventDefault(); }, { once: true });
       if (!d.open) d.showModal();
     });
