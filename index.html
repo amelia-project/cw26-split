@@ -369,9 +369,12 @@ function byDue(bills) {
 
 // "1,250.5", "¥300", "Rp 1.500.000" -> number (NaN when unusable)
 function parseNum(v) {
-  let s = String(v == null ? '' : v).replace(/[^\d.,]/g, '');
+  let s = String(v == null ? '' : v).replace(/[^\d.,-]/g, '');
   if (!s) return NaN;
-  s = /^\d{1,3}(\.\d{3})+$/.test(s) ? s.replace(/\./g, '') : s.replace(/,/g, '');
+  if (/^\d{1,3}(\.\d{3})+,\d{1,2}$/.test(s)) s = s.replace(/\./g, '').replace(',', '.'); // 1.234,56
+  else if (/^\d+,\d{1,2}$/.test(s)) s = s.replace(',', '.');                              // 12,5
+  else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');                       // 1.500.000
+  else s = s.replace(/,/g, '');                                                           // 1,250.5
   return Number(s);
 }
 </script>
@@ -408,9 +411,13 @@ function parseNum(v) {
     bills: [],
     reminders: []
   };
+  var netErr = function (e) { return /Failed to fetch|Load failed|NetworkError|network connection/i.test(String(e && e.message)); };
+  var newCid = function () { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); };
+  var dialogCid = '', remCid = '', savingR = false;
   function demoWrite(table, action, rec) {
     var p, i;
     var list = demoDb[table];
+    if (action === 'patch') { i = list.findIndex(function (x) { return x.id === rec.id; }); if (i < 0) throw new Error('not found'); Object.assign(list[i], rec); return list[i]; }
     if (action === 'delete') { demoDb[table] = list.filter(function (x) { return x.id !== rec.id; }); return rec; }
     if (table === 'bills') {
       var amount = parseNum(rec.amount), rate = rec.currency === 'IDR' ? 1 : parseNum(rec.rate);
@@ -429,7 +436,7 @@ function parseNum(v) {
     load: function () {
       if (demo) return Promise.resolve(JSON.parse(JSON.stringify(demoDb)));
       if (!SCRIPT_URL) return Promise.reject(new Error('not-connected'));
-      return fetch(SCRIPT_URL + '?pin=' + encodeURIComponent(pin())).then(function (r) { return r.json(); }).then(function (d) {
+      return fetch(SCRIPT_URL + '?pin=' + encodeURIComponent(pin()) + '&t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
         if (!d.ok) throw new Error(d.error);
         return d;
       });
@@ -444,16 +451,19 @@ function parseNum(v) {
 
   function refresh() {
     return api.load().then(function (d) {
-      state.bills = d.bills; state.reminders = d.reminders; state.offline = false;
+      state.bills = d.bills; state.reminders = d.reminders; state.ver = d.ver || 0; state.offline = false;
       if (!demo) { try { store.set(CACHE, JSON.stringify(d)); } catch (e) {} }
-      banner('');
+      var warn = '';
+      if (!demo && !(d.ver >= 3)) warn = 'The Google Sheet script is an older version. Paste the newest Code.gs and deploy a new version, otherwise saving can fail.';
+      else if (d.skipped && d.skipped.length) warn = d.skipped.length + (d.skipped.length === 1 ? ' row' : ' rows') + ' in the sheet were ignored (' + d.skipped.slice(0, 4).map(function (x) { return x.table + ' row ' + x.row + ': ' + x.why; }).join('; ') + '). Fix them in the sheet.';
+      banner(warn);
       render();
     }).catch(function (e) {
       if (e.message === 'bad pin') { store.del(PINKEY); return askPin('That PIN did not match. Try again.').then(refresh); }
       var c = null; try { c = JSON.parse(store.get(CACHE) || 'null'); } catch (x) {}
       if (c) { state.bills = c.bills; state.reminders = c.reminders; }
       state.offline = true;
-      banner(e.message === 'not-connected' ? 'Not connected to the sheet yet. Showing nothing until the script URL is set.' : e.message === 'Failed to fetch' ? 'Could not reach the sheet. Showing the last saved copy; changes will not be saved.' : 'The sheet answered with an error: ' + e.message + '. Showing the last saved copy.');
+      banner(e.message === 'not-connected' ? 'Not connected to the sheet yet. Showing nothing until the script URL is set.' : netErr(e) ? 'Could not reach the sheet. Showing the last saved copy; changes will not be saved.' : 'The sheet answered with an error: ' + e.message + '. Showing the last saved copy.');
       render();
     });
   }
@@ -599,7 +609,7 @@ function parseNum(v) {
     $('bCat').value = unq(b.category); $('bDet').value = unq(b.details); $('bAmt').value = b.amount; $('bRate').value = b.rate;
     setRadio('cur', b.currency); setRadio('by', b.paidBy); $('bDue').value = b.payFor;
     $('bDues').innerHTML = dueDates().map(function (d) { return '<button type="button" class="chip" data-due="' + d + '">' + esc(fmtDay(d)) + '</button>'; }).join('');
-    $('bErr').textContent = ''; $('bConfirm').hidden = true; $('bDel').hidden = !editing;
+    $('bErr').textContent = ''; $('bConfirm').hidden = true; $('bDel').hidden = !editing; dialogCid = editing ? '' : newCid();
     syncCatChips(); preview(); $('dBill').showModal();
   }
   function syncCatChips() { var v = $('bCat').value.trim(); Array.prototype.forEach.call($('bCats').children, function (c) { c.setAttribute('aria-pressed', String(c.dataset.cat === v)); }); }
@@ -615,11 +625,22 @@ function parseNum(v) {
     if (!rec.category) { $('bErr').textContent = 'Pick or type a category.'; return; }
     if (!rec.payFor) { $('bErr').textContent = 'Pick the due date.'; return; }
     if (!(parseNum(rec.amount) > 0)) { $('bErr').textContent = 'Enter an amount greater than 0.'; return; }
-    if (rec.currency === 'CNY' && !(parseNum(rec.rate) > 0)) { $('bErr').textContent = 'Enter the exchange rate.'; return; }
-    if (editing) rec.id = editing.id;
+    if (rec.currency === 'CNY') {
+      var rt = parseNum(rec.rate);
+      if (!(rt > 0)) { $('bErr').textContent = 'Enter the exchange rate.'; return; }
+      if (rt < 500 || rt > 10000) { $('bErr').textContent = 'The rate looks wrong. Rp per 1 yuan is usually around 2,000 to 2,500.'; return; }
+    }
+    if (editing) { rec.id = editing.id; rec.sig = editing.sig; } else rec.cid = dialogCid;
     var btn = $('bSave'); busy(btn, true); $('bErr').textContent = '';
-    api.write('bills', editing ? 'update' : 'add', rec).then(function () { $('dBill').close(); toast(editing ? 'Bill updated' : 'Bill added'); return refresh(); })
-      .catch(function (err) { $('bErr').textContent = err.message === 'Failed to fetch' ? 'Could not reach the sheet. Nothing was saved.' : err.message; }).then(function () { busy(btn, false); });
+    api.write('bills', editing ? 'update' : 'add', rec).then(function (saved) {
+      return refresh().then(function () {
+        if (!demo && saved && saved.id && !state.bills.some(function (b) { return b.id === saved.id; })) throw new Error('The sheet did not confirm this bill. Check the sheet before entering it again.');
+        $('dBill').close(); toast(editing ? 'Bill updated' : 'Bill added');
+      });
+    }).catch(function (err) {
+      $('bErr').textContent = netErr(err) ? 'Could not reach the sheet. Nothing was confirmed, tap Save again to retry.' : err.message;
+      if (/changed by someone/.test(err.message)) refresh();
+    }).then(function () { busy(btn, false); });
   });
   $('bDel').addEventListener('click', function () { $('bConfirm').hidden = false; $('bDelYes').focus(); });
   $('bDelNo').addEventListener('click', function () { $('bConfirm').hidden = true; $('bDel').focus(); });
@@ -635,16 +656,21 @@ function parseNum(v) {
     var r = editingR || { title: '', due: '', note: '' };
     $('dRemT').textContent = editingR ? 'Edit reminder' : 'Add reminder';
     $('mTitle').value = unq(r.title); $('mDue').value = r.due; $('mNote').value = unq(r.note);
-    $('mErr').textContent = ''; $('mConfirm').hidden = true; $('mDel').hidden = !editingR; $('dRem').showModal();
+    $('mErr').textContent = ''; $('mConfirm').hidden = true; $('mDel').hidden = !editingR; remCid = editingR ? '' : newCid(); $('dRem').showModal();
   }
   $('fRem').addEventListener('submit', function (e) {
     e.preventDefault();
     var rec = { title: $('mTitle').value.trim(), due: $('mDue').value, note: $('mNote').value.trim(), done: editingR ? editingR.done : false };
     if (!rec.title) { $('mErr').textContent = 'Give the reminder a title.'; return; }
     if (!rec.due) { $('mErr').textContent = 'Pick a due date.'; return; }
-    if (editingR) rec.id = editingR.id;
-    api.write('reminders', editingR ? 'update' : 'add', rec).then(function () { $('dRem').close(); toast('Reminder saved'); return refresh(); })
-      .catch(function (err) { $('mErr').textContent = err.message; });
+    if (editingR) rec.id = editingR.id; else rec.cid = remCid;
+    if (savingR) return; savingR = true;
+    api.write('reminders', editingR ? 'update' : 'add', rec).then(function (saved) {
+      return refresh().then(function () {
+        if (!demo && saved && saved.id && !state.reminders.some(function (r) { return r.id === saved.id; })) throw new Error('The sheet did not confirm this reminder. Check the sheet before entering it again.');
+        $('dRem').close(); toast('Reminder saved');
+      });
+    }).catch(function (err) { $('mErr').textContent = netErr(err) ? 'Could not reach the sheet. Nothing was confirmed, tap Save again to retry.' : err.message; }).then(function () { savingR = false; });
   });
   $('mDel').addEventListener('click', function () { $('mConfirm').hidden = false; $('mDelYes').focus(); });
   $('mDelNo').addEventListener('click', function () { $('mConfirm').hidden = true; $('mDel').focus(); });
@@ -677,8 +703,8 @@ function parseNum(v) {
   });
   $('panel').addEventListener('change', function (e) {
     var el = e.target, b, r;
-    if (el.dataset.paid) { b = state.bills.filter(function (x) { return x.id === el.dataset.paid; })[0]; if (el.checked) burst(el.parentNode.querySelector('.box')); api.write('bills', 'update', Object.assign({}, b, { paid: el.checked })).then(refresh).then(function () { if (el.checked && state.bills.length && !balances(state.bills).length) storm(); }).catch(function (err) { el.checked = !el.checked; toast(err.message === 'Failed to fetch' ? 'Could not reach the sheet. Nothing was saved.' : err.message, true); }); }
-    if (el.dataset.rdone) { r = state.reminders.filter(function (x) { return x.id === el.dataset.rdone; })[0]; api.write('reminders', 'update', Object.assign({}, r, { done: el.checked })).then(refresh).catch(function (err) { el.checked = !el.checked; toast(err.message, true); }); }
+    if (el.dataset.paid) { b = state.bills.filter(function (x) { return x.id === el.dataset.paid; })[0]; if (el.checked) burst(el.parentNode.querySelector('.box')); (state.ver >= 3 ? api.write('bills', 'patch', { id: b.id, paid: el.checked }) : api.write('bills', 'update', Object.assign({}, b, { paid: el.checked }))).then(refresh).then(function () { if (el.checked && state.bills.length && !balances(state.bills).length) storm(); }).catch(function (err) { el.checked = !el.checked; toast(netErr(err) ? 'Could not reach the sheet. Nothing was saved.' : err.message, true); refresh(); }); }
+    if (el.dataset.rdone) { r = state.reminders.filter(function (x) { return x.id === el.dataset.rdone; })[0]; (state.ver >= 3 ? api.write('reminders', 'patch', { id: r.id, done: el.checked }) : api.write('reminders', 'update', Object.assign({}, r, { done: el.checked }))).then(refresh).catch(function (err) { el.checked = !el.checked; toast(netErr(err) ? 'Could not reach the sheet. Nothing was saved.' : err.message, true); refresh(); }); }
   });
   TABS.forEach(function (t) { $('tab-' + t).addEventListener('click', function () { state.tab = t; render(); }); });
   $('tab-bills').parentNode.addEventListener('keydown', function (e) {
