@@ -44,10 +44,16 @@ var U="https://kjvfandyivmeuufirjnv.supabase.co",K="eyJhbGciOiJIUzI1NiIsInR5cCI6
 var f=document.getElementById("f"),pin=document.getElementById("pin"),go=document.getElementById("go"),msg=document.getElementById("msg");
 function say(t,ok){msg.textContent=t;msg.className=ok?"ok":""}
 function rpc(fn,b){return fetch(U+"/rest/v1/rpc/"+fn,{method:"POST",headers:{apikey:K,Authorization:"Bearer "+K,"Content-Type":"application/json"},body:JSON.stringify(b)}).then(function(r){if(!r.ok)throw new Error("http "+r.status);return r.json()})}
-function open_(t){return rpc("cw_page",{p_token:t}).then(function(h){if(!h)throw new Error("session");window.__CW={url:U,key:K,token:t};document.open();document.write(h);document.close()})}
+function show(h,t,pre){window.__CW={url:U,key:K,token:t,pre:pre};document.open();document.write(h);document.close()}
+function save(h,v){try{localStorage.setItem("cwPage",h);localStorage.setItem("cwPageV",v)}catch(e){}}
+function bye(){try{localStorage.removeItem("cwTok")}catch(e){}}
+function open_(t){var c=null,cv=null;try{c=localStorage.getItem("cwPage");cv=localStorage.getItem("cwPageV")}catch(e){}
+var ver=rpc("cw_page_ver",{p_token:t}),pre=rpc("cw_docs",{p_token:t,p_since:"1970-01-01T00:00:00+00:00"});pre.catch(function(){});
+if(c){show(c,t,pre);ver.then(function(v){if(v===null){bye();location.reload();return}if(v!==cv)return rpc("cw_page",{p_token:t}).then(function(h){if(h){save(h,v);document.addEventListener("visibilitychange",function(){if(!document.hidden)location.reload()})}})}).catch(function(){});return Promise.resolve()}
+return Promise.all([ver,rpc("cw_page",{p_token:t})]).then(function(r){if(!r[0]||!r[1])throw new Error("session");save(r[1],r[0]);show(r[1],t,pre)})}
 function form(){f.hidden=false;go.disabled=false;pin.focus()}
 var t=null;try{t=localStorage.getItem("cwTok")}catch(e){}
-if(t){f.hidden=true;say("Membuka…",1);msg.parentNode.hidden=false;open_(t).catch(function(){try{localStorage.removeItem("cwTok")}catch(e){}say("");form()})}
+if(t){f.hidden=true;say("Membuka…",1);msg.parentNode.hidden=false;open_(t).catch(function(){bye();say("");form()})}
 f.addEventListener("submit",function(e){e.preventDefault();go.disabled=true;say("Memeriksa…",1);
 rpc("cw_login",{p_pin:pin.value}).then(function(r){
 if(r&&r.ok){try{localStorage.setItem("cwTok",r.token)}catch(e){}say("Membuka…",1);return open_(r.token).catch(function(){say("Halaman belum diunggah. Coba lagi sebentar.");go.disabled=false})}
