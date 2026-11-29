@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="9">
+<meta name="build" content="10">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>China Winter 2026 · Split Bill</title>
 <meta name="robots" content="noindex,nofollow">
@@ -137,6 +137,8 @@ dialog[open] form>*:nth-child(6){animation-delay:200ms}
 .hint{font-size:13px;color:var(--muted)}
 .link{background:none;border:0;padding:var(--s1) 0;min-height:36px;color:var(--spruce);font-weight:600;text-decoration:underline;text-underline-offset:3px}
 .link:hover{color:var(--berry)}
+.dt{color:var(--ink);font-weight:600}
+.bar-by input[type=date]{width:auto;flex:1 1 128px;max-width:170px;min-height:36px}
 .bar-by{justify-content:flex-start;gap:var(--s3);margin-bottom:var(--s1)}
 .sub{margin:0 0 var(--s2)}
 .owes .link{grid-column:2;justify-self:end;min-height:32px;padding:0;font-size:14px}
@@ -271,12 +273,13 @@ input:hover,textarea:hover{border-color:var(--muted)}
     </div>
     <div class="prev" id="prev" aria-live="polite"></div>
     <div class="two">
-      <fieldset class="field"><legend>Paid by</legend>
-        <div class="pills"><label class="pill"><input type="radio" name="by" value="Amel" checked><span>Amel</span></label><label class="pill"><input type="radio" name="by" value="Ka Ros"><span>Ka Ros</span></label></div>
-      </fieldset>
+      <div class="field"><label for="bDate">Date</label><input type="date" id="bDate" required></div>
       <div class="field"><label for="bDue">Due date</label><input type="date" id="bDue" required></div>
     </div>
-    <div class="chips" id="bDues" aria-label="Dates already used"></div>
+    <div class="chips" id="bDues" aria-label="Due dates already used"></div>
+    <fieldset class="field"><legend>Paid by</legend>
+        <div class="pills"><label class="pill"><input type="radio" name="by" value="Amel" checked><span>Amel</span></label><label class="pill"><input type="radio" name="by" value="Ka Ros"><span>Ka Ros</span></label></div>
+    </fieldset>
     <div class="err" id="bErr" role="alert"></div>
     <div class="confirm" id="bConfirm" hidden><span>Delete this bill for good?</span><button type="button" class="btn danger" id="bDelYes">Yes, delete</button><button type="button" class="btn ghost" id="bDelNo">Keep it</button></div>
     <div class="actions"><button type="button" class="btn danger left" id="bDel" hidden>Delete</button><button type="button" class="btn ghost" data-close>Cancel</button><button type="submit" class="btn" id="bSave">Save bill</button></div>
@@ -377,6 +380,23 @@ function computeBill(rec) {
   return { amount, rate, total, perPerson: owed, kaRosShare: kaRos };
 }
 
+// Local calendar day as YYYY-MM-DD (not UTC, so late evenings in Jakarta do not land on yesterday).
+function todayISO(d) {
+  d = d || new Date();
+  const p = n => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
+
+// Bills tab filter: category, who paid, and a date range (all optional, 'All' means no filter).
+function filterBills(bills, f) {
+  f = f || {};
+  return bills.filter(b =>
+    (!f.category || f.category === 'All' || b.category === f.category) &&
+    (!f.payer || f.payer === 'All' || b.paidBy === f.payer) &&
+    (!f.from || b.added >= f.from) &&
+    (!f.to || b.added <= f.to));
+}
+
 // What each person bears of one bill: the non-payer bears perPerson, the payer the rest.
 function shares(b) {
   const other = b.perPerson, own = round2(b.total - b.perPerson);
@@ -427,7 +447,7 @@ function parseNum(v) {
   var TABS = ['bills', 'sum', 'rem'];
   var CACHE = 'cw26sb', PINKEY = 'cw26sb_pin';
   var demo = /[?&]demo=1/.test(location.search);
-  var state = { bills: [], reminders: [], tab: 'bills', filter: 'All', payer: 'All', offline: false };
+  var state = { bills: [], reminders: [], tab: 'bills', filter: 'All', payer: 'All', from: '', to: '', offline: false };
   var server = { bills: [], reminders: [] };
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -466,7 +486,7 @@ function parseNum(v) {
       if (!(c.rate > 0)) throw new Error('Rate must be greater than 0');
       p = Object.assign({}, rec, c);
     } else p = Object.assign({}, rec);
-    if (action === 'add') { p.id = 'x' + Math.random().toString(36).slice(2, 8); p.added = new Date().toISOString().slice(0, 10); list.push(p); }
+    if (action === 'add') { p.id = 'x' + Math.random().toString(36).slice(2, 8); p.added = rec.added || todayISO(); list.push(p); }
     else { i = list.findIndex(function (x) { return x.id === rec.id; }); if (i < 0) throw new Error('not found'); list[i] = p; }
     return p;
   }
@@ -495,7 +515,7 @@ function parseNum(v) {
     overlay();
     if (!demo) { try { store.set(CACHE, JSON.stringify(d)); } catch (e) {} }
     var warn = '';
-    if (!demo && !(d.ver >= 4)) warn = 'The Google Sheet script is not the newest version. Custom splits and faster saving need it: paste the newest Code.gs and deploy a new version.';
+    if (!demo && !(d.ver >= 6)) warn = 'The Google Sheet script is not the newest version. The bill date needs it: paste the newest Code.gs and deploy a new version.';
     else if (d.skipped && d.skipped.length) warn = d.skipped.length + (d.skipped.length === 1 ? ' row' : ' rows') + ' in the sheet were ignored (' + d.skipped.slice(0, 4).map(function (x) { return x.table + ' row ' + x.row + ': ' + x.why; }).join('; ') + '). Fix them in the sheet.';
     banner(warn);
     render(); updateBar(); pump();
@@ -506,11 +526,11 @@ function parseNum(v) {
   if (!demo) { try { queue = (JSON.parse(store.get(QKEY) || '[]') || []).map(function (i) { return { tid: i.tid, table: i.table, action: i.action, record: i.record, status: 'queued' }; }); } catch (e) { queue = []; } }
   function saveQ() { if (!demo) store.set(QKEY, JSON.stringify(queue.map(function (i) { return { tid: i.tid, table: i.table, action: i.action, record: i.record }; }))); }
   function overlay() {
-    var bills = server.bills.slice(), rems = server.reminders.slice(), today = new Date().toISOString().slice(0, 10);
+    var bills = server.bills.slice(), rems = server.reminders.slice(), today = todayISO();
     queue.forEach(function (q) {
       var isB = q.table === 'bills', list = isB ? bills : rems, i = list.findIndex(function (x) { return x.id === q.record.id; });
       if (q.action === 'add') {
-        var base = isB ? Object.assign({}, q.record, computeBill(q.record), { added: today, paid: false }) : Object.assign({}, q.record, { done: false });
+        var base = isB ? Object.assign({}, q.record, computeBill(q.record), { added: q.record.added || today, paid: false }) : Object.assign({}, q.record, { done: false });
         list.push(Object.assign(base, { id: q.tid, pending: true, failed: q.status === 'failed' }));
       } else if (q.action === 'delete') { if (i >= 0) list.splice(i, 1); }
       else if (i >= 0) {
@@ -617,18 +637,19 @@ function parseNum(v) {
     var cats = ['All'].concat(CATS.filter(function (c) { return state.bills.some(function (b) { return b.category === c; }); }));
     state.bills.forEach(function (b) { if (cats.indexOf(b.category) < 0) cats.push(b.category); });
     if (cats.indexOf(state.filter) < 0) state.filter = 'All';
-    var list = state.bills.filter(function (b) { return (state.filter === 'All' || b.category === state.filter) && (state.payer === 'All' || b.paidBy === state.payer); });
+    var list = filterBills(state.bills, { category: state.filter, payer: state.payer, from: state.from, to: state.to });
     var h = '<div class="bar"><div class="chips" role="group" aria-label="Filter by category">' + cats.map(function (c) { return '<button type="button" class="chip" data-filter="' + esc(c) + '" aria-pressed="' + (c === state.filter) + '">' + esc(unq(c)) + '</button>'; }).join('') + '</div>' +
       '<button type="button" class="btn" id="addBill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add bill</button></div>';
     var by = ['All', 'Amel', 'Ka Ros'], cnt = function (p) { return p === 'All' ? state.bills.length : state.bills.filter(function (b) { return b.paidBy === p; }).length; };
     h += '<div class="bar bar-by"><span class="hint">Paid by</span><div class="chips" role="group" aria-label="Filter by who paid">' + by.map(function (p) { return '<button type="button" class="chip" data-by="' + esc(p) + '" aria-pressed="' + (p === state.payer) + '">' + esc(p) + ' ' + cnt(p) + '</button>'; }).join('') + '</div></div>';
-    if (state.filter !== 'All' || state.payer !== 'All') {
+    h += '<div class="bar bar-by"><span class="hint">Date</span><input type="date" id="fFrom" value="' + esc(state.from) + '" aria-label="From date"><span class="hint">to</span><input type="date" id="fTo" value="' + esc(state.to) + '" aria-label="To date">' + (state.from || state.to ? '<button type="button" class="chip" data-clear-date>Clear</button>' : '') + '</div>';
+    if (state.filter !== 'All' || state.payer !== 'All' || state.from || state.to) {
       var sub = totals(list);
       h += '<p class="hint sub">' + list.length + (list.length === 1 ? ' bill' : ' bills') + ' shown, ' + fmtRp(sub.total) + ' in total</p>';
     }
     if (!list.length) return h + '<p class="empty">No bills match this filter.</p>';
-    return h + '<ul class="list">' + list.slice().reverse().map(function (b, i) {
-      return '<li class="row' + (b.paid ? ' done' : '') + '" style="--i:' + Math.min(i, 8) + '"><button type="button" class="main" data-edit="' + esc(b.id) + '"' + (b.pending ? ' disabled' : '') + '><span class="det">' + esc(unq(b.details) || unq(b.category)) + '</span><span class="meta"><span class="cat">' + esc(unq(b.category)) + '</span><span>' + esc(b.paidBy) + ' paid</span><span>Due ' + esc(fmtDay(b.payFor)) + '</span>' + splitText(b) + '</span></button>' +
+    return h + '<ul class="list">' + list.slice().reverse().sort(function (a, b) { return a.added < b.added ? 1 : a.added > b.added ? -1 : 0; }).map(function (b, i) {
+      return '<li class="row' + (b.paid ? ' done' : '') + '" style="--i:' + Math.min(i, 8) + '"><button type="button" class="main" data-edit="' + esc(b.id) + '"' + (b.pending ? ' disabled' : '') + '><span class="det">' + esc(unq(b.details) || unq(b.category)) + '</span><span class="meta"><span class="dt">' + (b.added ? esc(fmtDay(b.added)) : '') + '</span><span class="cat">' + esc(unq(b.category)) + '</span><span>' + esc(b.paidBy) + ' paid</span><span>Due ' + esc(fmtDay(b.payFor)) + '</span>' + splitText(b) + '</span></button>' +
         '<div class="amt"><b>' + fmtRp(b.total) + '</b>' + '<small>' + (b.currency === 'CNY' ? esc(rpCny(b)) + ', ' : '') + (b.paidBy === 'Amel' ? 'Ka Ros' : 'Amel') + ' owes ' + fmtRp(b.perPerson) + '</small></div>' +
         (b.pending ? '<span class="tag' + (b.failed ? ' late' : '') + '">' + (b.failed ? 'Not saved' : 'Saving…') + '</span>' : '<label class="chk"><input type="checkbox" data-paid="' + esc(b.id) + '"' + (b.paid ? ' checked' : '') + '>' + tick() + '<span>Settled</span></label>') + '</li>';
     }).join('') + '</ul>';
@@ -734,7 +755,7 @@ function parseNum(v) {
     $('bSave').textContent = editing ? 'Save changes' : 'Save bill';
     $('bCats').innerHTML = CATS.map(function (c) { return '<button type="button" class="chip" data-cat="' + c + '">' + c + '</button>'; }).join('');
     $('bCat').value = unq(b.category); $('bDet').value = unq(b.details); $('bAmt').value = b.amount; $('bRate').value = b.rate;
-    setRadio('cur', b.currency); setRadio('by', b.paidBy); $('bDue').value = b.payFor;
+    setRadio('cur', b.currency); setRadio('by', b.paidBy); $('bDue').value = b.payFor; $('bDate').value = b.added || todayISO();
     var custom = b.kaRosShare !== undefined && b.kaRosShare !== null && b.kaRosShare !== '';
     setRadio('split', custom ? 'custom' : 'equal');
     $('sRos').value = custom ? fmtShare(Number(b.kaRosShare)) : ''; $('sAmel').value = custom ? fmtShare(Number(b.amount) - Number(b.kaRosShare)) : '';
@@ -757,9 +778,11 @@ function parseNum(v) {
   Array.prototype.forEach.call(document.querySelectorAll('input[name=by]'), function (r) { r.addEventListener('change', preview); });
   $('fBill').addEventListener('submit', function (e) {
     e.preventDefault();
-    var rec = { category: $('bCat').value.trim(), details: $('bDet').value.trim(), amount: $('bAmt').value, currency: val('cur'), rate: $('bRate').value, paidBy: val('by'), payFor: $('bDue').value, paid: editing ? editing.paid : false };
+    var rec = { category: $('bCat').value.trim(), details: $('bDet').value.trim(), amount: $('bAmt').value, currency: val('cur'), rate: $('bRate').value, paidBy: val('by'), payFor: $('bDue').value, added: $('bDate').value, paid: editing ? editing.paid : false };
     if (!rec.category) { $('bErr').textContent = 'Pick or type a category.'; return; }
     if (!rec.payFor) { $('bErr').textContent = 'Pick the due date.'; return; }
+    if (!rec.added) { $('bErr').textContent = 'Pick the date of the bill.'; return; }
+    if (!demo && !(state.ver >= 6) && rec.added !== (editing ? editing.added : todayISO())) { $('bErr').textContent = 'Choosing the date needs the newest Google Sheet script (Code.gs v6). Deploy it first, otherwise the date would be ignored.'; return; }
     if (!(parseNum(rec.amount) > 0)) { $('bErr').textContent = 'Enter an amount greater than 0.'; return; }
     if (rec.currency === 'CNY') {
       var rt = parseNum(rec.rate);
@@ -830,6 +853,7 @@ function parseNum(v) {
       saveQ(); overlay(); render(); updateBar(); pump(); return;
     }
     var dd = t.closest('[data-due-detail]'); if (dd) return openDetail(dd.dataset.dueDetail);
+    if (t.closest('[data-clear-date]')) { state.from = ''; state.to = ''; render(); return; }
     var fb = t.closest('[data-by]'); if (fb) { state.payer = fb.dataset.by; render(); return; }
     var f = t.closest('[data-filter]'); if (f) { state.filter = f.dataset.filter; render(); return; }
     if (t.closest('#addBill')) return openBill();
@@ -839,6 +863,7 @@ function parseNum(v) {
   });
   $('panel').addEventListener('change', function (e) {
     var el = e.target, b, r;
+    if (el.id === 'fFrom' || el.id === 'fTo') { state[el.id === 'fFrom' ? 'from' : 'to'] = el.value; render(); return; }
     if (el.dataset.paid) {
       b = state.bills.filter(function (x) { return x.id === el.dataset.paid; })[0]; if (!b) return;
       if (el.checked) burst(el.parentNode.querySelector('.box'));
