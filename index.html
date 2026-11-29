@@ -136,6 +136,8 @@ dialog[open] form>*:nth-child(6){animation-delay:200ms}
 .hint{font-size:13px;color:var(--muted)}
 .link{background:none;border:0;padding:var(--s1) 0;min-height:36px;color:var(--spruce);font-weight:600;text-decoration:underline;text-underline-offset:3px}
 .link:hover{color:var(--berry)}
+.bar-by{justify-content:flex-start;gap:var(--s3);margin-bottom:var(--s1)}
+.sub{margin:0 0 var(--s2)}
 .owes .link{grid-column:2;justify-self:end;min-height:32px;padding:0;font-size:14px}
 .pay .link{color:inherit;display:block}
 dialog.wide{max-width:680px}
@@ -422,7 +424,7 @@ function parseNum(v) {
   var TABS = ['bills', 'sum', 'rem'];
   var CACHE = 'cw26sb', PINKEY = 'cw26sb_pin';
   var demo = /[?&]demo=1/.test(location.search);
-  var state = { bills: [], reminders: [], tab: 'bills', filter: 'All', offline: false };
+  var state = { bills: [], reminders: [], tab: 'bills', filter: 'All', payer: 'All', offline: false };
   var server = { bills: [], reminders: [] };
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -486,7 +488,7 @@ function parseNum(v) {
 
   function applyData(d) {
     server.bills = d.bills; server.reminders = d.reminders; state.ver = d.ver || 0; state.offline = false;
-    $('ver').textContent = 'Page build 7, sheet script ' + (demo ? 'demo' : state.ver ? 'v' + state.ver : 'older than v3');
+    $('ver').textContent = 'Page build 8, sheet script ' + (demo ? 'demo' : state.ver ? 'v' + state.ver : 'older than v3');
     overlay();
     if (!demo) { try { store.set(CACHE, JSON.stringify(d)); } catch (e) {} }
     var warn = '';
@@ -612,10 +614,16 @@ function parseNum(v) {
     var cats = ['All'].concat(CATS.filter(function (c) { return state.bills.some(function (b) { return b.category === c; }); }));
     state.bills.forEach(function (b) { if (cats.indexOf(b.category) < 0) cats.push(b.category); });
     if (cats.indexOf(state.filter) < 0) state.filter = 'All';
-    var list = state.bills.filter(function (b) { return state.filter === 'All' || b.category === state.filter; });
+    var list = state.bills.filter(function (b) { return (state.filter === 'All' || b.category === state.filter) && (state.payer === 'All' || b.paidBy === state.payer); });
     var h = '<div class="bar"><div class="chips" role="group" aria-label="Filter by category">' + cats.map(function (c) { return '<button type="button" class="chip" data-filter="' + esc(c) + '" aria-pressed="' + (c === state.filter) + '">' + esc(unq(c)) + '</button>'; }).join('') + '</div>' +
       '<button type="button" class="btn" id="addBill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add bill</button></div>';
-    if (!list.length) return h + '<p class="empty">No bills here yet.</p>';
+    var by = ['All', 'Amel', 'Ka Ros'], cnt = function (p) { return p === 'All' ? state.bills.length : state.bills.filter(function (b) { return b.paidBy === p; }).length; };
+    h += '<div class="bar bar-by"><span class="hint">Paid by</span><div class="chips" role="group" aria-label="Filter by who paid">' + by.map(function (p) { return '<button type="button" class="chip" data-by="' + esc(p) + '" aria-pressed="' + (p === state.payer) + '">' + esc(p) + ' ' + cnt(p) + '</button>'; }).join('') + '</div></div>';
+    if (state.filter !== 'All' || state.payer !== 'All') {
+      var sub = totals(list);
+      h += '<p class="hint sub">' + list.length + (list.length === 1 ? ' bill' : ' bills') + ' shown, ' + fmtRp(sub.total) + ' in total</p>';
+    }
+    if (!list.length) return h + '<p class="empty">No bills match this filter.</p>';
     return h + '<ul class="list">' + list.slice().reverse().map(function (b, i) {
       return '<li class="row' + (b.paid ? ' done' : '') + '" style="--i:' + Math.min(i, 8) + '"><button type="button" class="main" data-edit="' + esc(b.id) + '"' + (b.pending ? ' disabled' : '') + '><span class="det">' + esc(unq(b.details) || unq(b.category)) + '</span><span class="meta"><span class="cat">' + esc(unq(b.category)) + '</span><span>' + esc(b.paidBy) + ' paid</span><span>Due ' + esc(fmtDay(b.payFor)) + '</span>' + splitText(b) + '</span></button>' +
         '<div class="amt"><b>' + fmtRp(b.total) + '</b>' + '<small>' + (b.currency === 'CNY' ? esc(rpCny(b)) + ', ' : '') + (b.paidBy === 'Amel' ? 'Ka Ros' : 'Amel') + ' owes ' + fmtRp(b.perPerson) + '</small></div>' +
@@ -819,6 +827,7 @@ function parseNum(v) {
       saveQ(); overlay(); render(); updateBar(); pump(); return;
     }
     var dd = t.closest('[data-due-detail]'); if (dd) return openDetail(dd.dataset.dueDetail);
+    var fb = t.closest('[data-by]'); if (fb) { state.payer = fb.dataset.by; render(); return; }
     var f = t.closest('[data-filter]'); if (f) { state.filter = f.dataset.filter; render(); return; }
     if (t.closest('#addBill')) return openBill();
     if (t.closest('#addRem')) return openRem();
