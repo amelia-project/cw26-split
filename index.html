@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="build" content="9">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>China Winter 2026 · Split Bill</title>
 <meta name="robots" content="noindex,nofollow">
@@ -233,6 +234,7 @@ input:hover,textarea:hover{border-color:var(--muted)}
   </header>
   <div class="banner" id="banner" role="status" hidden></div>
   <div class="banner soft" id="qbar" role="status" hidden></div>
+  <div class="banner soft" id="ubar" role="status" hidden>A newer version of this page is ready. <button type="button" class="link" id="ureload">Reload now</button></div>
   <section class="summary" id="summary" aria-live="polite"></section>
 
   <div class="tabs" role="tablist" aria-label="Sections">
@@ -421,6 +423,7 @@ function parseNum(v) {
   'use strict';
   var SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbynSn0RRbKCYgsUZBO_Gfr8QNxU_fGY_JVEsz23sQVthdFlMebGXUtagqii9ouVc90/exec'; // paste the deployed Apps Script web app URL here (see apps-script/SETUP.md)
   var CATS = ['Hotel', 'Train', 'Bus', 'Tour', 'Food', 'Money Change', 'Others'];
+  var BUILD = Number(document.querySelector('meta[name=build]').content);
   var TABS = ['bills', 'sum', 'rem'];
   var CACHE = 'cw26sb', PINKEY = 'cw26sb_pin';
   var demo = /[?&]demo=1/.test(location.search);
@@ -488,7 +491,7 @@ function parseNum(v) {
 
   function applyData(d) {
     server.bills = d.bills; server.reminders = d.reminders; state.ver = d.ver || 0; state.offline = false;
-    $('ver').textContent = 'Page build 8, sheet script ' + (demo ? 'demo' : state.ver ? 'v' + state.ver : 'older than v3');
+    $('ver').textContent = 'Page build ' + BUILD + ', sheet script ' + (demo ? 'demo' : state.ver ? 'v' + state.ver : 'older than v3');
     overlay();
     if (!demo) { try { store.set(CACHE, JSON.stringify(d)); } catch (e) {} }
     var warn = '';
@@ -899,6 +902,18 @@ function parseNum(v) {
   if (demo) banner('Demo data, nothing is saved to the sheet.');
   var go = function () { refresh(); };
   if (!demo && SCRIPT_URL && !pin()) askPin().then(go); else go();
+
+  // A phone can keep an old copy of this page for a long time: ask the server which build is current.
+  function checkBuild() {
+    if (demo || location.protocol === 'file:') return;
+    fetch(location.pathname + '?b=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
+      var m = t.match(/name="build" content="(\d+)"/);
+      if (m && Number(m[1]) > BUILD) $('ubar').hidden = false;
+    }).catch(function () {});
+  }
+  $('ureload').addEventListener('click', function () { location.reload(); });
+  checkBuild();
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) checkBuild(); });
 
   // Keep every device in step: re-read the sheet every 30 s and whenever the page comes back to the front.
   function autoSync() {
