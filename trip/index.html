@@ -44,7 +44,8 @@ var U="https://kjvfandyivmeuufirjnv.supabase.co",K="eyJhbGciOiJIUzI1NiIsInR5cCI6
 var f=document.getElementById("f"),pin=document.getElementById("pin"),go=document.getElementById("go"),msg=document.getElementById("msg");
 function say(t,ok){msg.textContent=t;msg.className=ok?"ok":""}
 function rpc(fn,b){return fetch(U+"/rest/v1/rpc/"+fn,{method:"POST",headers:{apikey:K,Authorization:"Bearer "+K,"Content-Type":"application/json"},body:JSON.stringify(b)}).then(function(r){if(!r.ok)throw new Error("http "+r.status);return r.json()})}
-function show(h,t,pre){window.__CW={url:U,key:K,token:t,pre:pre};document.open();document.write(h);document.close()}
+/* document.open() is ignored while this script still runs inside the parser, so the swap must happen on a later task */
+function show(h,t,pre){window.__CW={url:U,key:K,token:t,pre:pre};setTimeout(function(){document.open();document.write(h);document.close()},0)}
 function save(h,v){try{localStorage.setItem("cwPage",h);localStorage.setItem("cwPageV",v)}catch(e){}}
 function bye(){try{localStorage.removeItem("cwTok")}catch(e){}}
 function open_(t){var c=null,cv=null;try{c=localStorage.getItem("cwPage");cv=localStorage.getItem("cwPageV")}catch(e){}
