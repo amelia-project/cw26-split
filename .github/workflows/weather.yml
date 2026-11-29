@@ -1,0 +1,19 @@
+name: weather
+
+on:
+  schedule:
+    - cron: "17 */3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 .github/scripts/weather.py
+        env:
+          CW_ADMIN: ${{ secrets.CW_ADMIN }}
