@@ -50,7 +50,7 @@ function save(h,v){try{localStorage.setItem("cwPage",h);localStorage.setItem("cw
 function bye(){try{localStorage.removeItem("cwTok")}catch(e){}}
 function open_(t){var c=null,cv=null;try{c=localStorage.getItem("cwPage");cv=localStorage.getItem("cwPageV")}catch(e){}
 var ver=rpc("cw_page_ver",{p_token:t}),pre=rpc("cw_docs",{p_token:t,p_since:"1970-01-01T00:00:00+00:00"});pre.catch(function(){});
-if(c){show(c,t,pre);ver.then(function(v){if(v===null){bye();location.reload();return}if(v!==cv)return rpc("cw_page",{p_token:t}).then(function(h){if(h){save(h,v);document.addEventListener("visibilitychange",function(){if(!document.hidden)location.reload()})}})}).catch(function(){});return Promise.resolve()}
+if(c){show(c,t,pre);ver.then(function(v){if(v===null){bye();location.reload();return}if(v!==cv)return rpc("cw_page",{p_token:t}).then(function(h){if(h){save(h,v);var ae=(document.activeElement||{}).tagName;if(performance.now()<10000&&ae!="INPUT"&&ae!="TEXTAREA")location.reload();else document.addEventListener("visibilitychange",function(){if(!document.hidden)location.reload()})}})}).catch(function(){});return Promise.resolve()}
 return Promise.all([ver,rpc("cw_page",{p_token:t})]).then(function(r){if(!r[0]||!r[1])throw new Error("session");save(r[1],r[0]);show(r[1],t,pre)})}
 function form(){f.hidden=false;go.disabled=false;pin.focus()}
 var t=null;try{t=localStorage.getItem("cwTok")}catch(e){}
