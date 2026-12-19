@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="10">
+<meta name="build" content="11">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>China Winter 2026 · Split Bill</title>
 <meta name="robots" content="noindex,nofollow">
@@ -170,6 +170,35 @@ dialog.wide{max-width:680px}
 .grand{border-top:2px solid var(--spruce);padding-top:var(--s2)}
 #tip{position:fixed;z-index:11;max-width:260px;padding:var(--s2) var(--s3);background:var(--ink);color:var(--snow);border-radius:var(--r-sm);font-size:14px;pointer-events:none}
 @media (max-width:640px){.br{grid-template-columns:minmax(0,1fr) auto;row-gap:var(--s1);padding:var(--s2)}.bt{grid-column:1/-1;order:3}}
+.sv{margin-bottom:var(--s3)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--s2);margin-bottom:var(--s4)}
+.tile{display:grid;gap:2px;min-width:0;padding:var(--s3);border-radius:var(--r-md);background:var(--ice)}
+.tile small{color:var(--muted);font-size:13px}
+.tile b{font-family:var(--font-head);font-weight:400;font-size:20px;font-variant-numeric:tabular-nums;color:var(--spruce);overflow-wrap:anywhere}
+.tile span{color:var(--muted);font-size:13px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.hotels{list-style:none;margin:0;padding:0;display:grid;gap:var(--s2)}
+.ht{display:grid;gap:var(--s1);padding:var(--s3);border-radius:var(--r-md);background:var(--paper);border:1px solid var(--line)}
+.ht-head{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--s2)}
+.ht-name{font-weight:600;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.badges{display:flex;gap:var(--s1);flex-wrap:wrap;justify-content:flex-end}
+.badge{flex:none;padding:2px var(--s2);border-radius:var(--r-sm);font-size:12px;font-weight:600;background:var(--spruce-soft);color:var(--spruce)}
+.badge.hot{background:var(--berry-soft);color:var(--berry)}
+.ht-meta{display:flex;flex-wrap:wrap;gap:0 var(--s3);color:var(--muted);font-size:13px}
+.ht-meta .nt{color:var(--ink);font-weight:600}
+.ht-bar{display:grid;grid-template-columns:minmax(0,1fr) auto 40px;gap:var(--s3);align-items:center;margin-top:var(--s1);border-radius:var(--r-sm)}
+.ht-bar b{font-variant-numeric:tabular-nums}
+.pct{text-align:right;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
+.bt i.hot{background:var(--berry)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:var(--s3)}
+.cc{display:grid;gap:var(--s2);min-width:0;padding:var(--s3) var(--s4);border-radius:var(--r-md);background:var(--paper);border:1px solid var(--line)}
+.cc-top{display:flex;justify-content:space-between;align-items:baseline;gap:var(--s2)}
+.cc h4{font-family:var(--font-head);font-weight:400;font-size:18px;margin:0}
+.cc-total{font-family:var(--font-head);font-weight:400;font-size:24px;color:var(--spruce);font-variant-numeric:tabular-nums}
+.kv{margin:0;display:grid;gap:2px}
+.kv div{display:flex;justify-content:space-between;gap:var(--s2)}
+.kv dt{color:var(--muted)}
+.kv dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
+.cc-item{margin:0;color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sum h3{font-size:18px;margin:var(--s4) 0 var(--s2)}
 .sum h3:first-child{margin-top:0}
 .pay{padding:var(--s4) var(--s5);border-radius:var(--r-md);background:var(--spruce-soft);color:var(--spruce);font-size:18px}
@@ -397,6 +426,59 @@ function filterBills(bills, f) {
     (!f.to || b.added <= f.to));
 }
 
+// "03 - 05 Dec" or "30 Nov - 02 Dec" at the end of a hotel's details = the stay.
+const MONTHS_L = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
+const STAY = /(\d{1,2})\s*([A-Za-z]{3})?\s*-\s*(\d{1,2})\s*([A-Za-z]{3})\s*$/;
+
+function nightsOf(details) {
+  const m = STAY.exec(String(details || '').trim());
+  if (!m) return null;
+  const endMon = MONTHS_L[m[4].toLowerCase()];
+  let startMon = m[2] ? MONTHS_L[m[2].toLowerCase()] : endMon;
+  if (endMon === undefined || startMon === undefined) return null;
+  const d1 = +m[1], d2 = +m[3];
+  if (!m[2] && d1 > d2) startMon = (endMon + 11) % 12;
+  const a = Date.UTC(2026, startMon, d1), b = Date.UTC(endMon < startMon ? 2027 : 2026, endMon, d2);
+  const n = Math.round((b - a) / 864e5);
+  return n > 0 && n <= 60 ? n : null;
+}
+
+function hotelName(details) { return String(details || '').replace(STAY, '').replace(/[\s,]+$/, '').trim(); }
+
+function stayLabel(details) { const m = STAY.exec(String(details || '').trim()); return m ? m[0].trim() : ''; }
+
+// Hotels ranked by cost: share of hotel spending, nights and price per night.
+function hotelStats(bills) {
+  const hs = bills.filter(b => b.category === 'Hotel');
+  const total = round2(hs.reduce((s, b) => s + b.total, 0));
+  const hotels = hs.map(b => {
+    const nights = nightsOf(b.details);
+    return { id: b.id, name: hotelName(b.details), stay: stayLabel(b.details), nights, total: b.total, share: total ? b.total / total : 0, perNight: nights ? Math.round(b.total / nights) : null };
+  }).sort((a, b) => b.total - a.total);
+  return { hotels, total, nights: hotels.reduce((s, h) => s + (h.nights || 0), 0), count: hotels.length };
+}
+
+// Per category: how many, how much, the average, and the priciest one. 'share' is of everything spent.
+function categoryStats(bills, skip) {
+  skip = skip || [];
+  const all = bills.reduce((s, b) => s + b.total, 0), m = {};
+  for (const b of bills) {
+    if (skip.includes(b.category)) continue;
+    const c = m[b.category] || (m[b.category] = { category: b.category, count: 0, total: 0, max: null });
+    c.count++; c.total += b.total;
+    if (!c.max || b.total > c.max.total) c.max = { details: b.details, total: b.total };
+  }
+  return Object.values(m).map(c => ({ ...c, avg: Math.round(c.total / c.count), share: all ? c.total / all : 0 })).sort((a, b) => b.total - a.total);
+}
+
+function busiestDay(bills) {
+  const m = {};
+  for (const b of bills) if (b.added) m[b.added] = (m[b.added] || 0) + b.total;
+  let best = null;
+  for (const d of Object.keys(m).sort()) if (!best || m[d] > best.total) best = { date: d, total: round2(m[d]) };
+  return best;
+}
+
 // What each person bears of one bill: the non-payer bears perPerson, the payer the rest.
 function shares(b) {
   const other = b.perPerson, own = round2(b.total - b.perPerson);
@@ -447,7 +529,7 @@ function parseNum(v) {
   var TABS = ['bills', 'sum', 'rem'];
   var CACHE = 'cw26sb', PINKEY = 'cw26sb_pin';
   var demo = /[?&]demo=1/.test(location.search);
-  var state = { bills: [], reminders: [], tab: 'bills', filter: 'All', payer: 'All', from: '', to: '', offline: false };
+  var state = { bills: [], reminders: [], tab: 'bills', filter: 'All', payer: 'All', from: '', to: '', sumView: 'overview', offline: false };
   var server = { bills: [], reminders: [] };
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -496,7 +578,7 @@ function parseNum(v) {
     load: function () {
       if (demo) return Promise.resolve(JSON.parse(JSON.stringify(demoDb)));
       if (!SCRIPT_URL) return Promise.reject(new Error('not-connected'));
-      return fetch(SCRIPT_URL + '?pin=' + encodeURIComponent(pin()) + '&t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+      return fetch(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ pin: pin(), action: 'list' }) }).then(function (r) { return r.json(); }).then(function (d) {
         if (!d.ok) throw new Error(d.error);
         return d;
       });
@@ -678,26 +760,71 @@ function parseNum(v) {
     $('dDue').showModal();
   }
 
-  function sumHtml() {
-    if (!state.bills.length) return '<p class="empty">Add a bill and the charts show up here.</p>';
-    var tt = totals(state.bills), cats = byCategory(state.bills), cmax = cats[0].total;
+  function sumTile(label, value, sub) { return '<div class="tile"><small>' + label + '</small><b>' + value + '</b>' + (sub ? '<span>' + sub + '</span>' : '') + '</div>'; }
+  function pctText(share) { return share > 0 && share < 0.005 ? '<1%' : Math.round(share * 100) + '%'; }
+
+  function overviewView() {
+    var tt = totals(state.bills), cats = byCategory(state.bills), cmax = cats[0].total, n = state.bills.length;
+    var big = state.bills.reduce(function (m, b) { return !m || b.total > m.total ? b : m; }, null), day = busiestDay(state.bills.filter(function (x) { return x.category !== 'Hotel'; }));
+    var tiles = '<div class="tiles">' + sumTile('Bills', n, 'in ' + cats.length + (cats.length === 1 ? ' category' : ' categories')) +
+      sumTile('Average bill', fmtRp(Math.round(tt.total / n)), '') +
+      sumTile('Biggest bill', fmtRp(big.total), esc(unq(big.details) || unq(big.category))) +
+      (day ? sumTile('Busiest day', esc(fmtDay(day.date)), fmtRp(day.total) + ', hotels not counted') : '') + '</div>';
     var c1 = '<section class="chart"><h3>Where the money went</h3><p class="cap">Total per category, and its share of everything spent.</p><div class="bars">' + cats.map(function (c) {
       var name = unq(c.category);
       return '<div class="br" tabindex="0" data-tip="' + esc(name) + ': ' + fmtRp(c.total) + ' over ' + c.count + (c.count === 1 ? ' bill' : ' bills') + '"><span class="bl">' + esc(name) + '</span><span class="bt"><i style="--w:' + (c.total / cmax) + '"></i></span><span class="bv">' + fmtRp(c.total) + '<small>' + Math.round(c.total / tt.total * 100) + '% of total</small></span></div>';
     }).join('') + '</div></section>';
+    return tiles + c1;
+  }
 
+  function hotelsView() {
+    var hs = hotelStats(state.bills);
+    if (!hs.count) return '<p class="empty">No hotel bills yet. Add a bill in the category Hotel with the stay dates at the end of its details, like "Chandelier Hotel, 03 - 05 Dec".</p>';
+    var night = hs.hotels.filter(function (h) { return h.perNight; }).sort(function (a, b) { return b.perNight - a.perNight; })[0];
+    var tiles = '<div class="tiles">' + sumTile('Hotels', hs.count, hs.nights ? hs.nights + (hs.nights === 1 ? ' night' : ' nights') + ' in total' : '') +
+      sumTile('Hotel spending', fmtRp(hs.total), hs.nights ? fmtRp(Math.round(hs.total / hs.nights)) + ' per night on average' : '') + '</div>';
+    var list = '<ul class="hotels">' + hs.hotels.map(function (h, i) {
+      var first = i === 0 && hs.count > 1, name = unq(h.name);
+      var badges = (first ? '<span class="badge hot">Most expensive</span>' : '') + (night && night.id === h.id && hs.count > 1 ? '<span class="badge">Priciest per night</span>' : '');
+      return '<li class="ht"><div class="ht-head"><span class="ht-name" title="' + esc(name) + '">' + esc(name) + '</span>' + (badges ? '<span class="badges">' + badges + '</span>' : '') + '</div>' +
+        '<div class="ht-meta">' + (h.nights ? '<span class="nt">' + h.nights + (h.nights === 1 ? ' night' : ' nights') + '</span>' : '<span class="nt">nights not set</span>') + (h.stay ? '<span>' + esc(h.stay) + '</span>' : '') + (h.perNight ? '<span>' + fmtRp(h.perNight) + ' per night</span>' : '') + '</div>' +
+        '<div class="ht-bar" tabindex="0" data-tip="' + esc(name) + ': ' + fmtRp(h.total) + ', ' + Math.round(h.share * 100) + '% of hotel spending"><span class="bt"><i' + (first ? ' class="hot"' : '') + ' style="--w:' + (h.share / hs.hotels[0].share) + '"></i></span><b>' + fmtRp(h.total) + '</b><span class="pct">' + pctText(h.share) + '</span></div></li>';
+    }).join('') + '</ul>';
+    return tiles + '<p class="cap">Percent is the share of all hotel spending. Bars are scaled to the most expensive hotel.</p>' + list;
+  }
+
+  function catsView() {
+    var cs = categoryStats(state.bills, ['Hotel']);
+    if (!cs.length) return '<p class="empty">No other categories yet.</p>';
+    return '<p class="cap">Every category except hotels. Percent is the share of all spending.</p><div class="cards">' + cs.map(function (c) {
+      var item = unq(c.max.details);
+      return '<article class="cc"><div class="cc-top"><h4>' + esc(unq(c.category)) + '</h4><span class="pct">' + pctText(c.share) + '</span></div><b class="cc-total">' + fmtRp(c.total) + '</b>' +
+        '<dl class="kv"><div><dt>Transactions</dt><dd>' + c.count + '</dd></div><div><dt>Average</dt><dd>' + fmtRp(c.avg) + '</dd></div><div><dt>Most expensive</dt><dd>' + fmtRp(c.max.total) + '</dd></div></dl>' +
+        (item ? '<p class="cc-item" title="' + esc(item) + '">' + esc(item) + '</p>' : '') + '</article>';
+    }).join('') + '</div>';
+  }
+
+  function settleView() {
+    var tt = totals(state.bills);
     var pt = paidTotals(state.bills), st = shareTotals(state.bills), pmax = Math.max(pt.Amel, pt['Ka Ros'], st.Amel, st['Ka Ros']) || 1;
     var c2 = '<section class="chart"><h3>Who advanced the money</h3><p class="cap">The line marks each person\'s own share of everything.</p><div class="bars">' + ['Amel', 'Ka Ros'].map(function (p) {
       var diff = pt[p] - st[p], note = diff === 0 ? 'exactly their share' : fmtRp(Math.abs(diff)) + (diff > 0 ? ' above their share' : ' below their share');
       return '<div class="br" tabindex="0" data-tip="' + p + ' advanced ' + fmtRp(pt[p]) + ' against a share of ' + fmtRp(st[p]) + '"><span class="bl">' + p + '</span><span class="bt"><i class="' + (p === 'Amel' ? 'amel' : 'ros') + '" style="--w:' + (pt[p] / pmax) + '"></i><b class="mk" style="--m:' + (st[p] / pmax) + '"></b></span><span class="bv">' + fmtRp(pt[p]) + '<small>' + note + '</small></span></div>';
     }).join('') + '</div></section>';
-
     var dues = byDue(state.bills), dmax = Math.max.apply(null, dues.map(function (d) { return d.settled + d.open; })) || 1;
     var c3 = '<section class="chart"><h3>Amount to settle by due date</h3><p class="cap">What the other person owes for the bills that fall due that day.</p><p class="key"><span><i></i>Settled</span><span><i class="o"></i>Still open</span></p><div class="bars">' + dues.map(function (d) {
       var tot = d.settled + d.open;
       return '<div class="br" tabindex="0" data-tip="' + fmtDay(d.payFor) + ': ' + fmtRp(d.settled) + ' settled, ' + fmtRp(d.open) + ' still open"><span class="bl">' + esc(fmtDay(d.payFor)) + '</span><span class="bt st"><i class="s" style="--w:' + (d.settled / dmax) + '"></i><i class="o" style="--w:' + (d.open / dmax) + '"></i></span><span class="bv">' + fmtRp(tot) + '<small>' + fmtRp(d.settled) + ' settled</small></span></div>';
     }).join('') + '</div></section>';
-    return '<div class="sum">' + c1 + c2 + c3 + '</div>';
+    return c2 + c3;
+  }
+
+  function sumHtml() {
+    if (!state.bills.length) return '<p class="empty">Add a bill and the summary shows up here.</p>';
+    var views = [['overview', 'Overview'], ['hotels', 'Hotels'], ['cats', 'Categories'], ['settle', 'Settle up']];
+    var bar = '<div class="chips sv" role="group" aria-label="Summary view">' + views.map(function (v) { return '<button type="button" class="chip" data-sv="' + v[0] + '" aria-pressed="' + (state.sumView === v[0]) + '">' + v[1] + '</button>'; }).join('') + '</div>';
+    var body = state.sumView === 'hotels' ? hotelsView() : state.sumView === 'cats' ? catsView() : state.sumView === 'settle' ? settleView() : overviewView();
+    return '<div class="sum">' + bar + body + '</div>';
   }
 
   function remHtml() {
@@ -854,6 +981,7 @@ function parseNum(v) {
     }
     var dd = t.closest('[data-due-detail]'); if (dd) return openDetail(dd.dataset.dueDetail);
     if (t.closest('[data-clear-date]')) { state.from = ''; state.to = ''; render(); return; }
+    var sv = t.closest('[data-sv]'); if (sv) { state.sumView = sv.dataset.sv; render(); return; }
     var fb = t.closest('[data-by]'); if (fb) { state.payer = fb.dataset.by; render(); return; }
     var f = t.closest('[data-filter]'); if (f) { state.filter = f.dataset.filter; render(); return; }
     if (t.closest('#addBill')) return openBill();
