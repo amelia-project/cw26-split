@@ -779,7 +779,7 @@ function parseNum(v) {
 
   function hotelsView() {
     var hs = hotelStats(state.bills);
-    if (!hs.count) return '<p class="empty">No hotel bills yet. Add a bill in the category Hotel with the stay dates at the end of its details, like "Chandelier Hotel, 03 - 05 Dec".</p>';
+    if (!hs.count) return '<p class="empty">No hotel bills yet. Add a bill in the category Hotel with the stay dates at the end of its details, like "Grand Hotel, 03 - 05 Dec".</p>';
     var night = hs.hotels.filter(function (h) { return h.perNight; }).sort(function (a, b) { return b.perNight - a.perNight; })[0];
     var tiles = '<div class="tiles">' + sumTile('Hotels', hs.count, hs.nights ? hs.nights + (hs.nights === 1 ? ' night' : ' nights') + ' in total' : '') +
       sumTile('Hotel spending', fmtRp(hs.total), hs.nights ? fmtRp(Math.round(hs.total / hs.nights)) + ' per night on average' : '') + '</div>';
