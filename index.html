@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="12">
+<meta name="build" content="13">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>China Winter 2026 · Split Bill</title>
 <meta name="robots" content="noindex,nofollow">
@@ -895,7 +895,8 @@ function parseNum(v) {
   function popBars(rows, color) {
     var max = Math.max.apply(null, rows.map(function (r) { return r.total; })) || 1;
     return '<div class="bars">' + rows.map(function (r) {
-      return '<div class="br" tabindex="0" data-tip="' + esc(r.name) + ': ' + fmtRp(r.total) + '"><span class="bl">' + esc(r.name) + (r.sub ? '<small class="hint"> ' + esc(r.sub) + '</small>' : '') + '</span><span class="bt"><i style="--w:' + (r.total / max) + ';background:' + color + '"></i></span><span class="bv">' + fmtShort(r.total) + '</span></div>';
+      var pc = r.share == null ? '' : pctText(r.share);
+      return '<div class="br" tabindex="0" data-tip="' + esc(r.name) + ': ' + fmtRp(r.total) + (pc ? ', ' + pc : '') + '"><span class="bl">' + esc(r.name) + (r.sub ? '<small class="hint"> ' + esc(r.sub) + '</small>' : '') + '</span><span class="bt"><i style="--w:' + (r.total / max) + ';background:' + (r.hot ? 'var(--berry)' : color) + '"></i></span><span class="bv">' + fmtShort(r.total) + (pc ? '<small>' + pc + '</small>' : '') + '</span></div>';
     }).join('') + '</div>';
   }
   function openPop(key) {
@@ -905,10 +906,12 @@ function parseNum(v) {
     if (key === 'Other') rows = byCategory(g.bills).map(function (c) { return { name: unq(c.category), total: c.total, sub: c.count + (c.count === 1 ? ' bill' : ' bills') }; });
     else if (key === 'Hotel') rows = hotelStats(g.bills).hotels.map(function (h) { return { name: unq(h.name), total: h.total, sub: h.nights ? h.nights + (h.nights === 1 ? ' night' : ' nights') : '' }; });
     else rows = g.bills.slice().sort(function (a, b) { return b.total - a.total; }).map(function (b) { return { name: unq(b.details) || unq(b.category), total: b.total, sub: '' }; });
+    var rsum = rows.reduce(function (a, r) { return a + r.total; }, 0) || 1;
+    rows.forEach(function (r, i) { r.share = r.total / rsum; r.hot = key === 'Hotel' && i === 0 && rows.length > 1; });
     if (rows.length > 8) { more = rows.length - 8; rows = rows.slice(0, 8); }
     $('dCatT').textContent = key;
     $('dCatBody').innerHTML = '<div class="pop-head"><i class="dot" style="background:' + color + '"></i><b>' + fmtRp(g.total) + '</b><span class="pct">' + pctText(g.share) + ' of spending</span></div>' +
-      popStats([['Transactions', g.count], ['Average', fmtShort(avg)], ['Biggest', fmtShort(big.total)]]) + popBars(rows, color) + (more ? '<p class="hint">and ' + more + ' more</p>' : '');
+      (key === 'Hotel' ? (function () { var hs = hotelStats(g.bills); return popStats([['Hotels', hs.count], ['Nights', hs.nights || '?'], ['Per night', hs.nights ? fmtShort(Math.round(hs.total / hs.nights)) : '?']]); })() : popStats([['Transactions', g.count], ['Average', fmtShort(avg)], ['Biggest', fmtShort(big.total)]])) + popBars(rows, color) + (more ? '<p class="hint">and ' + more + ' more</p>' : '');
     $('catShow').hidden = key === 'Other'; $('catShow').dataset.cat = key === 'Other' ? '' : key;
     $('dCat').showModal();
   }
@@ -918,7 +921,7 @@ function parseNum(v) {
     $('dCatT').textContent = unq(h.name);
     $('dCatBody').innerHTML = '<div class="pop-head"><i class="dot" style="background:var(--c-hotel)"></i><b>' + fmtRp(h.total) + '</b><span class="pct">' + pctText(h.share) + ' of hotels</span></div>' +
       popStats([['Nights', h.nights || '?'], ['Per night', h.perNight ? fmtShort(h.perNight) : '?'], ['Stay', esc(h.stay) || '?']]) +
-      popBars(hs.hotels.map(function (x) { return { name: unq(x.name), total: x.total, sub: '' }; }).slice(0, 8), 'var(--c-hotel)');
+      popBars(hs.hotels.map(function (x) { return { name: unq(x.name), total: x.total, share: x.share, hot: x.id === id, sub: x.nights ? x.nights + (x.nights === 1 ? ' night' : ' nights') : '' }; }).slice(0, 8), 'var(--c-hotel)');
     $('catShow').hidden = false; $('catShow').dataset.cat = 'Hotel';
     $('dCat').showModal();
   }
