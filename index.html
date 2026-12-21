@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="13">
+<meta name="build" content="14">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>China Winter 2026 · Split Bill</title>
 <meta name="robots" content="noindex,nofollow">
@@ -673,7 +673,7 @@ function parseNum(v) {
 
   function applyData(d) {
     server.bills = d.bills; server.reminders = d.reminders; state.ver = d.ver || 0; state.offline = false;
-    $('ver').textContent = 'Page build ' + BUILD + ', sheet script ' + (demo ? 'demo' : state.ver ? 'v' + state.ver : 'older than v3');
+    $('ver').textContent = 'Page build ' + BUILD + ', sheet script ' + (demo ? 'demo' : state.ver ? 'v' + state.ver : 'older than v3') + (demo ? '' : ', ' + d.bills.length + ' bills, synced ' + new Date().toTimeString().slice(0, 5));
     overlay();
     if (!demo) { try { store.set(CACHE, JSON.stringify(d)); } catch (e) {} }
     var warn = '';
