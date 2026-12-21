@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="14">
+<meta name="build" content="15">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>China Winter 2026 · Split Bill</title>
 <meta name="robots" content="noindex,nofollow">
@@ -742,7 +742,7 @@ function parseNum(v) {
       if (c) { server.bills = c.bills; server.reminders = c.reminders; }
       overlay();
       state.offline = true;
-      banner(e.message === 'not-connected' ? 'Not connected to the sheet yet. Showing nothing until the script URL is set.' : netErr(e) ? 'Could not reach the sheet. Showing the last saved copy; changes will not be saved.' : 'The sheet answered with an error: ' + e.message + '. Showing the last saved copy.');
+      banner(e.message === 'not-connected' ? 'Not connected to the sheet yet. Showing nothing until the script URL is set.' : netErr(e) ? 'Could not reach the sheet. Showing the last saved copy; changes will not be saved.' : e.message === 'Unknown table' ? 'The Google Sheet script is older than this page, so it cannot send the bills. Paste the newest Code.gs and deploy a new version. Showing the last saved copy.' : 'The sheet answered with an error: ' + e.message + '. Showing the last saved copy.');
       render();
     });
   }
