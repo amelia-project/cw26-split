@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="16">
+<meta name="build" content="17">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>China Winter 2026 · Split Bill</title>
 <meta name="robots" content="noindex,nofollow">
@@ -81,6 +81,7 @@ button,input,label,a{touch-action:manipulation}
 /* tabs */
 .tabs{position:relative;display:flex;gap:var(--s2);margin:var(--s4) 0 var(--s2);border-bottom:1px solid var(--line)}
 .tab{background:none;border:0;border-bottom:3px solid transparent;padding:var(--s2) var(--s4);min-height:40px;font-weight:600;color:var(--muted);transition:color var(--t-hover),border-color var(--t-hover)}
+@media (max-width:380px){.tab{padding-inline:var(--s2)}}
 .tab:hover{color:var(--spruce)}
 .tab[aria-selected=true]{color:var(--spruce)}
 .ind{position:absolute;left:0;bottom:-1px;width:100px;height:3px;background:var(--berry);transform-origin:left;transition:transform var(--t-move) var(--ease);pointer-events:none}
@@ -325,6 +326,7 @@ input:hover,textarea:hover{border-color:var(--muted)}
   <div class="tabs" role="tablist" aria-label="Sections">
     <span class="ind" id="ind" aria-hidden="true"></span>
     <button class="tab" role="tab" id="tab-bills" aria-controls="panel" aria-selected="true">Bills</button>
+    <button class="tab" role="tab" id="tab-cash" aria-controls="panel" aria-selected="false" tabindex="-1">Cash</button>
     <button class="tab" role="tab" id="tab-sum" aria-controls="panel" aria-selected="false" tabindex="-1">Summary</button>
     <button class="tab" role="tab" id="tab-rem" aria-controls="panel" aria-selected="false" tabindex="-1">Reminders</button>
   </div>
@@ -657,7 +659,7 @@ function parseNum(v) {
   var SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbynSn0RRbKCYgsUZBO_Gfr8QNxU_fGY_JVEsz23sQVthdFlMebGXUtagqii9ouVc90/exec'; // paste the deployed Apps Script web app URL here (see apps-script/SETUP.md)
   var CATS = ['Hotel', 'Train', 'Bus', 'Tour', 'Food', 'Money Change', 'Others'];
   var BUILD = Number(document.querySelector('meta[name=build]').content);
-  var TABS = ['bills', 'sum', 'rem'];
+  var TABS = ['bills', 'cash', 'sum', 'rem'];
   var CACHE = 'cw26sb', PINKEY = 'cw26sb_pin';
   var demo = /[?&]demo=1/.test(location.search);
   var state = { all: [], bills: [], led: ledger([]), reminders: [], tab: 'bills', filter: 'All', payer: 'All', from: '', to: '', sumView: 'spend', offline: false };
@@ -723,7 +725,7 @@ function parseNum(v) {
   };
 
   function applyData(d) {
-    server.bills = d.bills; server.reminders = d.reminders; state.ver = d.ver || 0; state.offline = false;
+    server.bills = d.bills; server.reminders = d.reminders; state.cash = demo ? [] : d.cash; state.ver = d.ver || 0; state.offline = false;
     $('ver').textContent = 'Page build ' + BUILD + ', sheet script ' + (demo ? 'demo' : state.ver ? 'v' + state.ver : 'older than v3') + (demo ? '' : ', ' + d.bills.length + ' bills, synced ' + new Date().toTimeString().slice(0, 5));
     overlay();
     if (!demo) { try { store.set(CACHE, JSON.stringify(d)); } catch (e) {} }
@@ -790,7 +792,7 @@ function parseNum(v) {
     return api.load().then(applyData).catch(function (e) {
       if (e.message === 'bad pin') { store.del(PINKEY); return askPin('That PIN did not match. Try again.').then(refresh); }
       var c = null; try { c = JSON.parse(store.get(CACHE) || 'null'); } catch (x) {}
-      if (c) { server.bills = c.bills; server.reminders = c.reminders; }
+      if (c) { server.bills = c.bills; server.reminders = c.reminders; state.cash = c.cash; }
       overlay();
       state.offline = true;
       banner(e.message === 'not-connected' ? 'Not connected to the sheet yet. Showing nothing until the script URL is set.' : netErr(e) ? 'Could not reach the sheet. Showing the last saved copy; changes will not be saved.' : e.message === 'Unknown table' ? 'The Google Sheet script is older than this page, so it cannot send the bills. Paste the newest Code.gs and deploy a new version. Showing the last saved copy.' : 'The sheet answered with an error: ' + e.message + '. Showing the last saved copy.');
@@ -827,7 +829,7 @@ function parseNum(v) {
     TABS.forEach(function (t) { var el = $('tab-' + t); el.setAttribute('aria-selected', String(state.tab === t)); el.tabIndex = state.tab === t ? 0 : -1; });
     $('panel').setAttribute('aria-labelledby', 'tab-' + state.tab);
     moveInd();
-    $('panel').innerHTML = state.tab === 'bills' ? billsHtml() : state.tab === 'sum' ? sumHtml() : remHtml();
+    $('panel').innerHTML = state.tab === 'bills' ? billsHtml() : state.tab === 'cash' ? cashHtml() : state.tab === 'sum' ? sumHtml() : remHtml();
   }
 
   function renderSummary() {
@@ -998,6 +1000,17 @@ function parseNum(v) {
     var bar = '<div class="chips sv" role="group" aria-label="Summary view">' + views.map(function (v) { return '<button type="button" class="chip" data-sv="' + v[0] + '" aria-pressed="' + (state.sumView === v[0]) + '">' + v[1] + '</button>'; }).join('') + '</div>';
     var body = state.sumView === 'hotels' ? hotelsView() : state.sumView === 'settle' ? settleView() : spendView();
     return '<div class="sum">' + bar + body + '</div>';
+  }
+
+  // Cash notes from the sheet's Cash tab. They never touch the balance.
+  function cashHtml() {
+    if (!state.cash) return '<p class="empty">The Google Sheet script does not send the cash notes yet. Paste the newest Code.gs and deploy a new version.</p>';
+    if (!state.cash.length) return '<p class="empty">No cash notes yet. Add them in the Cash tab of the sheet.</p>';
+    var yuan = function (n) { return '¥' + round2(n).toLocaleString('en-US'); }, sum = state.cash.reduce(function (a, c) { return a + c.amount; }, 0);
+    var rows = state.cash.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }).map(function (c) {
+      return '<tr><td>' + esc(c.details) + '<br><span class="hint">' + esc(fmtDay(c.date)) + '</span></td><td class="n">' + yuan(c.amount) + '</td><td class="n">' + yuan(c.amount / 2) + '</td></tr>';
+    }).join('');
+    return '<p class="hint">Notes only, not counted in the balance above. Edit them in the Cash tab of the sheet.</p><div class="tw"><table><thead><tr><th>Cash paid</th><th class="n">Total</th><th class="n">Per person</th></tr></thead><tbody>' + rows + '</tbody><tfoot><tr><td>Total</td><td class="n">' + yuan(sum) + '</td><td class="n">' + yuan(sum / 2) + '</td></tr></tfoot></table></div>';
   }
 
   function remHtml() {
